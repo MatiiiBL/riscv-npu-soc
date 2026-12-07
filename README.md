@@ -217,16 +217,16 @@ Everything below runs in `make test` and in CI ([details](docs/verification.md))
 | **Random differential testing** (`tools/rvgen/`, `tools/difftest.py`) | Constrained-random RV32IM programs (hazard-dense sequences, M-extension corner operands, every load and store width, MMIO and NPU registers, unmapped addresses, halting endings) run on the RTL and the ISS: 200 seeds of about 2,000 instructions per run, more with `SEEDS=`. Their commit logs (PC, instruction, register write, memory access) must match line for line. |
 | **NPU unit tests** (`verif/npu/`) | 19 cocotb tests per configuration, bit-exact against a Python model of the spec: random shapes, every control flag, requantization edge cases, error paths, overlapping buffers, byte enables, a 300-operation random regression. They run in 6 array and port configurations. |
 | **Firmware tests** (`sw/tests/`) | 11 programs, including NPU GEMM, K splitting, concurrent CPU and NPU traffic, and DMA past the end of memory. Their output must match `expected.txt` on the ISS and on several RTL builds. On the ISS, the NPU driver is also swept over array sizes 1-8 and six KMAX values. |
-| **Variant checks** | The two predictor builds give identical commit logs on 74 programs (only output and exit code for the few that read the clock or poll the NPU). A build with random initial state passes the suites. The real 8N1 UART is decoded bit by bit. |
+| **Variant checks** | The two predictor builds give identical commit logs on 74 programs (only output and exit code for the few that read the clock or poll the NPU). A build with random initial state passes the riscv-tests and firmware tests. The real 8N1 UART is decoded bit by bit. |
 
 The tests were also tested. Bugs were injected on purpose into the NPU RTL (23), the
 core RTL and the ISS, and `make -C verif/random selftest` corrupts results to check
 that difftest flags them. The NPU suite caught 22 of the 23; the survivor writes a word
-that is always overwritten or never read, so it is harmless. A later search for what
-the suites could not reach found and fixed a disagreement in when the NPU reads the
-bias, a driver bug on array sizes that are not a multiple of 4, loader and command-line
-mismatches between the simulators, and tests that could pass without checking anything
-(see the git history).
+that is always overwritten or never read, so it is harmless. Later commits fixed what
+the suites had missed: a disagreement in when the NPU reads the bias, a driver bug on
+array sizes that are not a multiple of 4, loader and command-line mismatches between
+the simulators, and tests that could pass without checking anything (see the git
+history).
 
 ## Design decisions
 
