@@ -14,11 +14,13 @@ The point is to measure what a small accelerator buys a simple CPU, end to end. 
 whole stack lives here: the RTL, a reference simulator, the firmware and NPU driver, the
 MNIST model, the tests and the FPGA build.
 
-Measured on the RTL (Verilator, cycle-accurate), with times at the 40 MHz FPGA clock:
+Highlights. Cycle counts come from the cycle-accurate Verilator model of the RTL, and times
+assume the 40 MHz FPGA clock:
 
 - **MNIST inference is 115x faster on the NPU than on the CPU alone:** 76 µs instead of
-  8.8 ms per image. The CPU-only and NPU paths give bit-identical results, and both match
-  a bit-exact Python INT8 model. That model scores **98.07%** on the 10,000-image test set
+  8.8 ms per image. The CPU-only and NPU paths give bit-identical results, and their
+  predictions match a bit-exact Python INT8 model on all 100 test images the firmware
+  runs. That model scores **98.07%** on the 10,000-image test set
   (98.06% in floating point).
 - **Matrix multiply runs 30-100x faster** than an optimized software loop on the same core,
   up to 29.5 MACs per cycle end to end. One 8 x 8 x 1024 command whose operands are
