@@ -23,11 +23,11 @@ Measured on the RTL (Verilator, cycle-accurate), with times at the 40 MHz FPGA c
 - **Timing closure took the FPGA clock from 25 to 40 MHz** (Fmax 42-46.5 MHz over 8
   place-and-route seeds). That traded 15% CPI for a 1.6x clock, a net **1.39x faster on
   CoreMark and 1.59x on MNIST**.
-- **The design is verified at four levels:** all 48 applicable official riscv-tests, 32
-  directed pipeline tests, constrained-random differential testing against the reference
-  simulator (thousands of programs, compared at every retired instruction), and cocotb
-  tests of the NPU against a Python golden model in 6 configurations. CI runs all of it
-  on every push.
+- **The design is verified at four levels:** all 48 applicable official riscv-tests, 16
+  directed pipeline tests (run on both branch-predictor builds), constrained-random
+  differential testing against the reference simulator (200 seeded programs per run,
+  compared at every retired instruction), and cocotb tests of the NPU against a Python
+  golden model in 6 configurations. CI runs all of it on every push.
 
 ![Pulse SoC block diagram](docs/img/architecture.svg)
 
@@ -195,21 +195,22 @@ Everything below runs in `make test` and in CI ([details](docs/verification.md))
 
 | Level | What it checks |
 |-------|----------------|
-| **Reference simulator** (`tools/iss/`) | A C++ model of the whole SoC: RV32IM, memory map, UART and a functional NPU. It is the golden model; 836 unit-test checks cover it. |
+| **Reference simulator** (`tools/iss/`) | A C++ model of the whole SoC: RV32IM, memory map, UART and a functional NPU. It is the golden model; about 800 unit-test checks with hand-computed values cover it. |
 | **ISA compliance** | All 48 rv32ui and rv32um riscv-tests (`fence_i` and misaligned accesses excluded by design) pass on the ISS and on the RTL. |
-| **Directed pipeline tests** (`verif/core/`) | 32 tests target hazards the compliance suite does not stress: forwarding into every operand, load- and multiply-use, divider stalls, BTB aliasing, bad fetches, UART output at a cycle budget. Every test that does not read the cycle counter is also compared against the ISS. |
-| **Random differential testing** (`tools/rvgen/`, `tools/difftest.py`) | Constrained-random RV32IM programs (hazard-dense sequences, M-extension corner operands, every load and store width, MMIO and NPU registers, unmapped addresses, halting endings) run on the RTL and the ISS. Their commit logs (PC, instruction, register write, memory access) must match line for line. |
+| **Directed pipeline tests** (`verif/core/`) | 16 assembly tests, each run on both predictor builds, target hazards the compliance suite does not stress: forwarding into every operand, load- and multiply-use, divider stalls, BTB aliasing, bad fetches, UART output at a cycle budget. Every test that does not read the cycle counter is also compared against the ISS. |
+| **Random differential testing** (`tools/rvgen/`, `tools/difftest.py`) | Constrained-random RV32IM programs (hazard-dense sequences, M-extension corner operands, every load and store width, MMIO and NPU registers, unmapped addresses, halting endings) run on the RTL and the ISS: 200 seeds of about 2,000 instructions per run, more with `SEEDS=`. Their commit logs (PC, instruction, register write, memory access) must match line for line. |
 | **NPU unit tests** (`verif/npu/`) | 19 cocotb tests per configuration, bit-exact against a Python model of the spec: random shapes, every control flag, requantization edge cases, error paths, overlapping buffers, byte enables, a 300-operation random regression. They run in 6 array and port configurations. |
-| **Firmware tests** (`sw/tests/`) | 11 programs, including NPU GEMM, K splitting, concurrent CPU and NPU traffic, and DMA past the end of memory. Their output must match `expected.txt` on the ISS and on several RTL builds. The NPU driver is also swept over array sizes 1-8 and six KMAX values. |
+| **Firmware tests** (`sw/tests/`) | 11 programs, including NPU GEMM, K splitting, concurrent CPU and NPU traffic, and DMA past the end of memory. Their output must match `expected.txt` on the ISS and on several RTL builds. On the ISS, the NPU driver is also swept over array sizes 1-8 and six KMAX values. |
 | **Variant checks** | The two predictor builds behave identically on 74 programs. A build with random initial state passes the suites. The real 8N1 UART is decoded bit by bit. |
 
-The tests were also tested. Bugs were injected on purpose: 23 in the NPU RTL, plus
-mutations of the ISS and the driver. The NPU suite caught 22 of the 23; the survivor
-writes a word that is always overwritten or never read, so it is harmless. Two
-independent review passes then looked for what the suites could not reach. They found
-and fixed a disagreement in when the NPU reads the bias, a portability bug in the
-driver, loader and command-line mismatches between the simulators, and tests that could
-pass without checking anything.
+The tests were also tested. Bugs were injected on purpose into the NPU RTL (23), the
+core RTL and the ISS, and `make -C verif/random selftest` corrupts results to check
+that difftest flags them. The NPU suite caught 22 of the 23; the survivor writes a word
+that is always overwritten or never read, so it is harmless. Looking for what the
+suites could not reach then found and fixed a disagreement in when the NPU reads the
+bias, a driver bug on array sizes that are not a multiple of 4, loader and command-line
+mismatches between the simulators, and tests that could pass without checking anything
+(see the git history).
 
 ## Design decisions
 
