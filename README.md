@@ -7,27 +7,35 @@ A 5-stage pipelined RV32IM CPU drives an 8 x 8 INT8 systolic array (a small
 TPU-style matrix engine) that has its own DMA engine. The design is checked
 instruction by instruction against a C++ reference simulator, runs quantized
 MNIST, GEMM and CoreMark firmware built with clang, and closes timing at
-40 MHz on a Lattice ECP5 FPGA with a fully open-source flow.
+40 MHz on a Lattice ECP5 FPGA with a fully open-source flow (the bitstream
+builds; it has not run on a board yet).
 
-Measured on the RTL (Verilator, cycle-accurate), with times at the 40 MHz FPGA clock:
+The point is to measure what a small accelerator buys a simple CPU, end to end. So the
+whole stack lives here: the RTL, a reference simulator, the firmware and NPU driver, the
+MNIST model, the tests and the FPGA build.
+
+Highlights. Cycle counts come from the cycle-accurate Verilator model of the RTL, and times
+assume the 40 MHz FPGA clock:
 
 - **MNIST inference is 115x faster on the NPU than on the CPU alone:** 76 µs instead of
-  8.8 ms per image. The CPU-only and NPU paths give bit-identical results, and both match
-  a bit-exact Python INT8 model. That model scores **98.07%** on the 10,000-image test set
+  8.8 ms per image. The CPU-only and NPU paths give bit-identical results, and their
+  predictions match a bit-exact Python INT8 model on all 100 test images the firmware
+  runs. That model scores **98.07%** on the 10,000-image test set
   (98.06% in floating point).
-- **Matrix multiply runs 30-100x faster** than an optimized software loop on the same core.
-  The NPU sustains up to **58.9 of its 64 MACs per cycle** on a full tile.
+- **Matrix multiply runs 30-100x faster** than an optimized software loop on the same core,
+  up to 29.5 MACs per cycle end to end. One 8 x 8 x 1024 command whose operands are
+  already in the NPU's buffers reaches **58.9 of the array's 64 MACs per cycle**.
 - **The CPU scores 2.86 CoreMark/MHz (114 CoreMark/s at 40 MHz).** It forwards ALU
   results and predicts branches with a BTB and 2-bit counters, which mispredict 9.7% of
   CoreMark's branches.
 - **Timing closure took the FPGA clock from 25 to 40 MHz** (Fmax 42-46.5 MHz over 8
   place-and-route seeds). That traded 15% CPI for a 1.6x clock, a net **1.39x faster on
   CoreMark and 1.59x on MNIST**.
-- **The design is verified at four levels:** all 48 applicable official riscv-tests, 32
-  directed pipeline tests, constrained-random differential testing against the reference
-  simulator (thousands of programs, compared at every retired instruction), and cocotb
-  tests of the NPU against a Python golden model in 6 configurations. CI runs all of it
-  on every push.
+- **The design is verified at four levels:** all 48 applicable official riscv-tests, 16
+  directed pipeline tests (run on both branch-predictor builds), constrained-random
+  differential testing against the reference simulator (200 seeded programs per run,
+  compared at every retired instruction), and cocotb tests of the NPU against a Python
+  golden model in 6 configurations. CI runs all of it on every push.
 
 ![Pulse SoC block diagram](docs/img/architecture.svg)
 
@@ -43,10 +51,11 @@ Measured on the RTL (Verilator, cycle-accurate), with times at the 40 MHz FPGA c
 
 ## Results
 
-The benchmarks run on the Verilator model of the full SoC (`make bench`). Cycle counts
-are exact, and times assume the 40 MHz clock the FPGA build meets. The CPU baselines are
-the same kernels in plain C, compiled with clang `-O2` for RV32IM and checked for equal
-output.
+The benchmarks run on the Verilator model of the full SoC (`make bench`, which writes
+`build/bench/results.md`; that output is not committed, so rerun it to check the
+tables). Cycle counts are exact, and times assume the 40 MHz clock the FPGA build meets.
+The CPU baselines are the same kernels in plain C, compiled with clang `-O2` for RV32IM
+and checked for equal output.
 
 ### NPU vs. CPU
 
@@ -63,7 +72,9 @@ output.
 The software loop reaches 0.23-0.29 multiply-accumulates (MACs) per cycle. End to end,
 including the driver and register writes, the NPU reaches up to 29.5 MACs per cycle.
 Small GEMMs are dominated by driver overhead, and large ones by moving operands. Getting
-there took two hardware changes, measured on an 8 x 8 x 1024 tile:
+there took two hardware changes. Their effect on one 8 x 8 x 1024 command, measured by
+the NPU's cocotb testbench on `npu_top` alone, without the driver
+([details](docs/npu.md#6-performance)):
 
 | NPU configuration | Cycles | MACs / cycle |
 |-------------------|-------:|-------------:|
@@ -82,44 +93,49 @@ there took two hardware changes, measured on an 8 x 8 x 1024 tile:
 
 ### FPGA: Radiona ULX3S (Lattice LFE5U-85F, speed grade 6)
 
+Place and route of the `hello` firmware build, the one CI builds.
+
 | | |
 |---|---|
 | Clock | **40 MHz** from the on-chip PLL. Fmax is 42.1-46.5 MHz over 8 nextpnr seeds. |
 | LUT4 | 15,098 (18.1%) |
 | Flip-flops | 7,025 (8.4%) |
-| Block RAM (DP16KD) | 173 of 208 (83%): 128 DMEM, 29 IMEM, 16 NPU buffers |
+| Block RAM (DP16KD) | 173 of 208 (83%): 128 DMEM, 29 IMEM (32 for a program that uses every bit column), 16 NPU buffers |
 | Multipliers (MULT18X18D) | 70 of 156 (45%): 64 PEs, 2 requantization, 4 CPU |
 
 The first version closed timing at only 25 MHz. Every critical path started at a block
-RAM output, and they were removed one at a time ([details](docs/core.md#10-clock-frequency-and-cpi)):
+RAM output, and they were removed one at a time ([details](docs/core.md#10-clock-frequency-and-cpi)).
+Each step was placed and routed with seeds 1-4 against a 50 MHz target:
 
 | Step | Change | Fmax (MHz) |
 |------|--------|-----------:|
-| 0 | baseline: load data forwarded from WB straight into a single-cycle 33 x 33 multiply | 26.3-27.8 |
+| 0 | baseline: load data forwarded from WB straight into a single-cycle 33 x 33 multiply | 26.3-27.8 (8 seeds, 25 MHz target) |
 | 1 | multiply moved to MEM behind a one-cycle interlock | 27.3-28.3 |
 | 2 | load data no longer forwarded from the RAM output | 33.6-38.4 |
 | 3 | IMEM fetches every cycle, with a skid register for stalls | 36.0-40.0 |
+| 3b | interlock operand flags decoded from the opcode alone | 36.9-39.5 |
 | 4 | BTB in LUT RAM, predicted-target check moved to EX | 40.1-44.0 |
 | 5 | hazard interlock as a one-hot scoreboard lookup | 43.7-46.3 |
 
 One alternative was measured and rejected: forwarding load data to ALU consumers only.
-It cut CPI to 1.29 but capped Fmax at about 38 MHz, about 104 CoreMark/s at a safe
-clock, against 114 for the chosen design.
+It cut CPI to 1.29, but its Fmax of 37.4-38.9 MHz misses 40 MHz, so it would run at the
+next PLL setting the board top has, 35 MHz, and be slower in wall-clock time.
 
 ## Quick start
 
 **Prerequisites.**
 - **macOS:** `brew install verilator yosys llvm lld python`. Apple clang has no RISC-V
   target, so the build uses Homebrew's LLVM.
-- **Ubuntu 24.04:** `sudo apt install clang lld llvm python3-venv`, plus Verilator
-  5.036 or newer and Yosys. The [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build/releases)
-  has both, and it also has nextpnr for the FPGA build.
+- **Ubuntu 24.04:** `sudo apt install build-essential clang lld llvm python3-venv` (make
+  and a C++ compiler for the simulators), plus Verilator 5.036 or newer and Yosys. The
+  [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build/releases) has both, and
+  it also has nextpnr for the FPGA build.
 
 ```sh
 git clone --recursive https://github.com/MatiiiBL/riscv-npu-soc.git
 cd riscv-npu-soc
 make venv            # Python venv for cocotb, numpy and the MNIST scripts
-make test            # every suite below; about 7 minutes on a laptop
+make test            # every suite below; builds several simulator variants
 
 make sim sw          # Verilator model of the SoC and all firmware
 build/sim/soc_sim build/sw/hello.elf             # UART output goes to stdout
@@ -131,8 +147,10 @@ make bench           # writes build/bench/results.md
 Every simulator takes `--commit-log FILE`, which writes one line per retired
 instruction. `soc_sim` also takes `--vcd FILE` for waveforms. To build a bitstream,
 put the OSS CAD Suite on your `PATH` (or set `OSS_CAD_SUITE`), then run
-`make -C fpga FW=mnist` and `make -C fpga report`. To flash a board, run
-`make -C fpga prog`.
+`make -C fpga FW=hello` (`FW` is any program in `sw/tests/` or `sw/bench/`) and
+`make -C fpga FW=hello report`. `make -C fpga FW=hello prog` loads the bitstream into
+the board's SRAM with openFPGALoader; that step is written from the board's
+documentation and has not been tried on hardware ([details](docs/fpga.md)).
 
 ## How it works
 
@@ -195,30 +213,31 @@ Everything below runs in `make test` and in CI ([details](docs/verification.md))
 
 | Level | What it checks |
 |-------|----------------|
-| **Reference simulator** (`tools/iss/`) | A C++ model of the whole SoC: RV32IM, memory map, UART and a functional NPU. It is the golden model; 836 unit-test checks cover it. |
+| **Reference simulator** (`tools/iss/`) | A C++ model of the whole SoC: RV32IM, memory map, UART and a functional NPU. It is the golden model; about 800 unit-test checks with hand-computed values cover it. |
 | **ISA compliance** | All 48 rv32ui and rv32um riscv-tests (`fence_i` and misaligned accesses excluded by design) pass on the ISS and on the RTL. |
-| **Directed pipeline tests** (`verif/core/`) | 32 tests target hazards the compliance suite does not stress: forwarding into every operand, load- and multiply-use, divider stalls, BTB aliasing, bad fetches, UART output at a cycle budget. Every test that does not read the cycle counter is also compared against the ISS. |
-| **Random differential testing** (`tools/rvgen/`, `tools/difftest.py`) | Constrained-random RV32IM programs (hazard-dense sequences, M-extension corner operands, every load and store width, MMIO and NPU registers, unmapped addresses, halting endings) run on the RTL and the ISS. Their commit logs (PC, instruction, register write, memory access) must match line for line. |
+| **Directed pipeline tests** (`verif/core/`) | 16 assembly tests, each run on both predictor builds, target hazards the compliance suite does not stress: forwarding into every operand, load- and multiply-use, divider stalls, BTB aliasing, bad fetches, UART output at a cycle budget. Every test that does not read the cycle counter is also compared against the ISS. |
+| **Random differential testing** (`tools/rvgen/`, `tools/difftest.py`) | Constrained-random RV32IM programs (hazard-dense sequences, M-extension corner operands, every load and store width, MMIO and NPU registers, unmapped addresses, halting endings) run on the RTL and the ISS: 200 seeds of about 2,000 instructions per run, more with `SEEDS=`. Their commit logs (PC, instruction, register write, memory access) must match line for line. |
 | **NPU unit tests** (`verif/npu/`) | 19 cocotb tests per configuration, bit-exact against a Python model of the spec: random shapes, every control flag, requantization edge cases, error paths, overlapping buffers, byte enables, a 300-operation random regression. They run in 6 array and port configurations. |
-| **Firmware tests** (`sw/tests/`) | 11 programs, including NPU GEMM, K splitting, concurrent CPU and NPU traffic, and DMA past the end of memory. Their output must match `expected.txt` on the ISS and on several RTL builds. The NPU driver is also swept over array sizes 1-8 and six KMAX values. |
-| **Variant checks** | The two predictor builds behave identically on 74 programs. A build with random initial state passes the suites. The real 8N1 UART is decoded bit by bit. |
+| **Firmware tests** (`sw/tests/`) | 11 programs, including NPU GEMM, K splitting, concurrent CPU and NPU traffic, and DMA past the end of memory. Their output must match `expected.txt` on the ISS and on several RTL builds. On the ISS, the NPU driver is also swept over array sizes 1-8 and six KMAX values. |
+| **Variant checks** | The two predictor builds give identical commit logs on 74 programs (only output and exit code for the few that read the clock or poll the NPU). A build with random initial state passes the riscv-tests and firmware tests. The real 8N1 UART is decoded bit by bit. |
 
-The tests were also tested. Bugs were injected on purpose: 23 in the NPU RTL, plus
-mutations of the ISS and the driver. The NPU suite caught 22 of the 23; the survivor
-writes a word that is always overwritten or never read, so it is harmless. Two
-independent review passes then looked for what the suites could not reach. They found
-and fixed a disagreement in when the NPU reads the bias, a portability bug in the
-driver, loader and command-line mismatches between the simulators, and tests that could
-pass without checking anything.
+The tests were also tested. Bugs were injected on purpose into the NPU RTL (23), the
+core RTL and the ISS, and `make -C verif/random selftest` corrupts results to check
+that difftest flags them. The NPU suite caught 22 of the 23; the survivor writes a word
+that is always overwritten or never read, so it is harmless. Later commits fixed what
+the suites had missed: a disagreement in when the NPU reads the bias, a driver bug on
+array sizes that are not a multiple of 4, loader and command-line mismatches between
+the simulators, and tests that could pass without checking anything (see the git
+history).
 
 ## Design decisions
 
 - **A written spec, then two independent implementations.** The RTL and the C++
   simulator are separate implementations of `docs/spec.md`. They are compared at every
-  retired instruction, so a bug has to be made twice, in two languages, to go
-  unnoticed. Every ambiguity the comparison exposed went back into the spec, for
-  example what `instret` reads, how unmapped addresses behave, and what a misaligned jump
-  does.
+  retired instruction, so a bug that the tests exercise has to be made twice, in two
+  languages, to go unnoticed. Every ambiguity the comparison exposed went back into the
+  spec, for example what `instret` reads, how unmapped addresses behave, and what a
+  misaligned jump does.
 - **Dual-ported, banked DMEM instead of a shared bus.** The NPU gets its own memory port,
   so its DMA never stalls the CPU. Interleaving DMEM across four banks widened that port
   to 16 bytes with no extra block RAM: 256 KiB is 128 DP16KD either way. That made
@@ -260,7 +279,7 @@ pass without checking anything.
   ULX3S is the next step.
 - **Simple memory system.** There are no caches, because block RAM answers in one cycle,
   and there is no external memory. A program and its data must fit in 64 KiB + 256 KiB,
-  which is why the MNIST demo runs 100 test images in hardware and reports accuracy over
+  which is why the MNIST demo runs 100 test images on the SoC and reports accuracy over
   all 10,000 from the bit-exact model.
 - **The NPU runs one phase at a time.** Loading, computing and writing back happen in
   sequence. Double-buffering the operand banks, which are only half used at KMAX = 1024,
