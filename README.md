@@ -15,8 +15,9 @@ Measured on the RTL (Verilator, cycle-accurate), with times at the 40 MHz FPGA c
   8.8 ms per image. The CPU-only and NPU paths give bit-identical results, and both match
   a bit-exact Python INT8 model. That model scores **98.07%** on the 10,000-image test set
   (98.06% in floating point).
-- **Matrix multiply runs 30-100x faster** than an optimized software loop on the same core.
-  The NPU sustains up to **58.9 of its 64 MACs per cycle** on a full tile.
+- **Matrix multiply runs 30-100x faster** than an optimized software loop on the same core,
+  up to 29.5 MACs per cycle end to end. One 8 x 8 x 1024 command whose operands are
+  already in the NPU's buffers reaches **58.9 of the array's 64 MACs per cycle**.
 - **The CPU scores 2.86 CoreMark/MHz (114 CoreMark/s at 40 MHz).** It forwards ALU
   results and predicts branches with a BTB and 2-bit counters, which mispredict 9.7% of
   CoreMark's branches.
@@ -63,7 +64,9 @@ output.
 The software loop reaches 0.23-0.29 multiply-accumulates (MACs) per cycle. End to end,
 including the driver and register writes, the NPU reaches up to 29.5 MACs per cycle.
 Small GEMMs are dominated by driver overhead, and large ones by moving operands. Getting
-there took two hardware changes, measured on an 8 x 8 x 1024 tile:
+there took two hardware changes. Their effect on one 8 x 8 x 1024 command, measured by
+the NPU's cocotb testbench on `npu_top` alone, without the driver
+([details](docs/npu.md#6-performance)):
 
 | NPU configuration | Cycles | MACs / cycle |
 |-------------------|-------:|-------------:|
@@ -82,20 +85,23 @@ there took two hardware changes, measured on an 8 x 8 x 1024 tile:
 
 ### FPGA: Radiona ULX3S (Lattice LFE5U-85F, speed grade 6)
 
+Place and route of the `hello` firmware build, the one CI builds.
+
 | | |
 |---|---|
 | Clock | **40 MHz** from the on-chip PLL. Fmax is 42.1-46.5 MHz over 8 nextpnr seeds. |
 | LUT4 | 15,098 (18.1%) |
 | Flip-flops | 7,025 (8.4%) |
-| Block RAM (DP16KD) | 173 of 208 (83%): 128 DMEM, 29 IMEM, 16 NPU buffers |
+| Block RAM (DP16KD) | 173 of 208 (83%): 128 DMEM, 29 IMEM (32 for a program that uses every bit column), 16 NPU buffers |
 | Multipliers (MULT18X18D) | 70 of 156 (45%): 64 PEs, 2 requantization, 4 CPU |
 
 The first version closed timing at only 25 MHz. Every critical path started at a block
-RAM output, and they were removed one at a time ([details](docs/core.md#10-clock-frequency-and-cpi)):
+RAM output, and they were removed one at a time ([details](docs/core.md#10-clock-frequency-and-cpi)).
+Each step was placed and routed with seeds 1-4 against a 50 MHz target:
 
 | Step | Change | Fmax (MHz) |
 |------|--------|-----------:|
-| 0 | baseline: load data forwarded from WB straight into a single-cycle 33 x 33 multiply | 26.3-27.8 |
+| 0 | baseline: load data forwarded from WB straight into a single-cycle 33 x 33 multiply | 26.3-27.8 (8 seeds) |
 | 1 | multiply moved to MEM behind a one-cycle interlock | 27.3-28.3 |
 | 2 | load data no longer forwarded from the RAM output | 33.6-38.4 |
 | 3 | IMEM fetches every cycle, with a skid register for stalls | 36.0-40.0 |
@@ -103,8 +109,8 @@ RAM output, and they were removed one at a time ([details](docs/core.md#10-clock
 | 5 | hazard interlock as a one-hot scoreboard lookup | 43.7-46.3 |
 
 One alternative was measured and rejected: forwarding load data to ALU consumers only.
-It cut CPI to 1.29 but capped Fmax at about 38 MHz, about 104 CoreMark/s at a safe
-clock, against 114 for the chosen design.
+It cut CPI to 1.29, but its Fmax of 37.4-38.9 MHz falls short of the 40 MHz clock, so it
+is slower in wall-clock time.
 
 ## Quick start
 
@@ -261,7 +267,7 @@ mismatches between the simulators, and tests that could pass without checking an
   ULX3S is the next step.
 - **Simple memory system.** There are no caches, because block RAM answers in one cycle,
   and there is no external memory. A program and its data must fit in 64 KiB + 256 KiB,
-  which is why the MNIST demo runs 100 test images in hardware and reports accuracy over
+  which is why the MNIST demo runs 100 test images on the SoC and reports accuracy over
   all 10,000 from the bit-exact model.
 - **The NPU runs one phase at a time.** Loading, computing and writing back happen in
   sequence. Double-buffering the operand banks, which are only half used at KMAX = 1024,
