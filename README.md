@@ -51,8 +51,9 @@ assume the 40 MHz FPGA clock:
 
 ## Results
 
-The benchmarks run on the Verilator model of the full SoC (`make bench`). Cycle counts
-are exact, and times assume the 40 MHz clock the FPGA build meets. The CPU baselines are
+The benchmarks run on the Verilator model of the full SoC (`make bench`, which writes
+`build/bench/results.md`; that output is not committed, so rerun it to check the tables).
+Cycle counts are exact, and times assume the 40 MHz clock the FPGA build meets. The CPU baselines are
 the same kernels in plain C, compiled with clang `-O2` for RV32IM and checked for equal
 output.
 
@@ -108,7 +109,7 @@ Each step was placed and routed with seeds 1-4 against a 50 MHz target:
 
 | Step | Change | Fmax (MHz) |
 |------|--------|-----------:|
-| 0 | baseline: load data forwarded from WB straight into a single-cycle 33 x 33 multiply | 26.3-27.8 (8 seeds) |
+| 0 | baseline: load data forwarded from WB straight into a single-cycle 33 x 33 multiply | 26.3-27.8 (8 seeds, 25 MHz target) |
 | 1 | multiply moved to MEM behind a one-cycle interlock | 27.3-28.3 |
 | 2 | load data no longer forwarded from the RAM output | 33.6-38.4 |
 | 3 | IMEM fetches every cycle, with a skid register for stalls | 36.0-40.0 |
@@ -116,8 +117,8 @@ Each step was placed and routed with seeds 1-4 against a 50 MHz target:
 | 5 | hazard interlock as a one-hot scoreboard lookup | 43.7-46.3 |
 
 One alternative was measured and rejected: forwarding load data to ALU consumers only.
-It cut CPI to 1.29, but its Fmax of 37.4-38.9 MHz falls short of the 40 MHz clock, so it
-is slower in wall-clock time.
+It cut CPI to 1.29, but its Fmax of 37.4-38.9 MHz misses 40 MHz, so it would run at the
+next PLL setting the board top has, 35 MHz, and be slower in wall-clock time.
 
 ## Quick start
 
