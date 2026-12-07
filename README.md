@@ -7,7 +7,12 @@ A 5-stage pipelined RV32IM CPU drives an 8 x 8 INT8 systolic array (a small
 TPU-style matrix engine) that has its own DMA engine. The design is checked
 instruction by instruction against a C++ reference simulator, runs quantized
 MNIST, GEMM and CoreMark firmware built with clang, and closes timing at
-40 MHz on a Lattice ECP5 FPGA with a fully open-source flow.
+40 MHz on a Lattice ECP5 FPGA with a fully open-source flow (the bitstream
+builds; it has not run on a board yet).
+
+The point is to measure what a small accelerator buys a simple CPU, end to end. So the
+whole stack lives here: the RTL, a reference simulator, the firmware and NPU driver, the
+MNIST model, the tests and the FPGA build.
 
 Measured on the RTL (Verilator, cycle-accurate), with times at the 40 MHz FPGA clock:
 
