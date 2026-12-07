@@ -130,7 +130,7 @@ is slower in wall-clock time.
 git clone --recursive https://github.com/MatiiiBL/riscv-npu-soc.git
 cd riscv-npu-soc
 make venv            # Python venv for cocotb, numpy and the MNIST scripts
-make test            # every suite below; about 7 minutes on a laptop
+make test            # every suite below; builds several simulator variants
 
 make sim sw          # Verilator model of the SoC and all firmware
 build/sim/soc_sim build/sw/hello.elf             # UART output goes to stdout
@@ -142,8 +142,10 @@ make bench           # writes build/bench/results.md
 Every simulator takes `--commit-log FILE`, which writes one line per retired
 instruction. `soc_sim` also takes `--vcd FILE` for waveforms. To build a bitstream,
 put the OSS CAD Suite on your `PATH` (or set `OSS_CAD_SUITE`), then run
-`make -C fpga FW=mnist` and `make -C fpga report`. To flash a board, run
-`make -C fpga prog`.
+`make -C fpga FW=hello` (`FW` is any program in `sw/tests/` or `sw/bench/`) and
+`make -C fpga FW=hello report`. `make -C fpga FW=hello prog` loads the bitstream into
+the board's SRAM with openFPGALoader; that step is written from the board's
+documentation and has not been tried on hardware ([details](docs/fpga.md)).
 
 ## How it works
 
