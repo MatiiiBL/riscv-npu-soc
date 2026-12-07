@@ -125,9 +125,10 @@ next PLL setting the board top has, 35 MHz, and be slower in wall-clock time.
 **Prerequisites.**
 - **macOS:** `brew install verilator yosys llvm lld python`. Apple clang has no RISC-V
   target, so the build uses Homebrew's LLVM.
-- **Ubuntu 24.04:** `sudo apt install clang lld llvm python3-venv`, plus Verilator
-  5.036 or newer and Yosys. The [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build/releases)
-  has both, and it also has nextpnr for the FPGA build.
+- **Ubuntu 24.04:** `sudo apt install build-essential clang lld llvm python3-venv` (make
+  and a C++ compiler for the simulators), plus Verilator 5.036 or newer and Yosys. The
+  [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build/releases) has both, and
+  it also has nextpnr for the FPGA build.
 
 ```sh
 git clone --recursive https://github.com/MatiiiBL/riscv-npu-soc.git
