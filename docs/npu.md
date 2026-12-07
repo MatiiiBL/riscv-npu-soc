@@ -383,8 +383,9 @@ buffer RAM write port.
 and 76.55 MHz with seeds 1 and 2. Its critical path, 13.1-13.6 ns, ends at
 the DMA's remaining-length register (`rem_q` in `npu_dma.sv`), which START
 loads from the operand address and `K` registers: the START decode, not the
-datapath. In the SoC the core sets the clock (26-28 MHz today), so the NPU
-has about 2.7x of slack; [fpga.md](fpga.md) section 8 has the full analysis.
+datapath. In the SoC the core sets the clock (40 MHz since the timing work
+of [core.md](core.md) section 10), so the NPU has about 1.8x of slack;
+[fpga.md](fpga.md) section 8 has the full analysis.
 
 ## 7. Verification
 
@@ -480,7 +481,7 @@ that is never read.
 - **One output tile per command.** `M, N <= ARR`; software tiles larger
   matrices and splits `K > KMAX` with `ACC_KEEP` / `NO_WB`.
 - **Fmax** is about 73-77 MHz for the NPU alone (section 6), well above the
-  core's 26-28 MHz, so it does not limit the SoC today. If the core gets
+  SoC's 40 MHz clock, so it does not limit the SoC today. If the core gets
   faster, the first stage to pipeline is the one on the critical path: the
   DMA's first-row setup (`rem_q` and the block address) in the START cycle,
   which can move one cycle later at the cost of one LOAD cycle. The next
