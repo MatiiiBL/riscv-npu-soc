@@ -52,10 +52,10 @@ assume the 40 MHz FPGA clock:
 ## Results
 
 The benchmarks run on the Verilator model of the full SoC (`make bench`, which writes
-`build/bench/results.md`; that output is not committed, so rerun it to check the tables).
-Cycle counts are exact, and times assume the 40 MHz clock the FPGA build meets. The CPU baselines are
-the same kernels in plain C, compiled with clang `-O2` for RV32IM and checked for equal
-output.
+`build/bench/results.md`; that output is not committed, so rerun it to check the
+tables). Cycle counts are exact, and times assume the 40 MHz clock the FPGA build meets.
+The CPU baselines are the same kernels in plain C, compiled with clang `-O2` for RV32IM
+and checked for equal output.
 
 ### NPU vs. CPU
 
@@ -113,6 +113,7 @@ Each step was placed and routed with seeds 1-4 against a 50 MHz target:
 | 1 | multiply moved to MEM behind a one-cycle interlock | 27.3-28.3 |
 | 2 | load data no longer forwarded from the RAM output | 33.6-38.4 |
 | 3 | IMEM fetches every cycle, with a skid register for stalls | 36.0-40.0 |
+| 3b | interlock operand flags decoded from the opcode alone | 36.9-39.5 |
 | 4 | BTB in LUT RAM, predicted-target check moved to EX | 40.1-44.0 |
 | 5 | hazard interlock as a one-hot scoreboard lookup | 43.7-46.3 |
 
