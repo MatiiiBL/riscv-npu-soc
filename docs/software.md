@@ -324,7 +324,8 @@ detected`: its reporting rules require a 10-second run so that a coarse
 timer cannot distort a published score. A simulation lasts milliseconds of
 simulated time and counts cycles exactly, so the rule does not apply; the
 CRC check is what decides pass or fail, and the score is an unofficial
-CoreMark/MHz.
+CoreMark/MHz. On a board, `ITERATIONS=1200` and up lasts the 10 seconds at 40
+MHz; the seconds CoreMark prints assume `CLOCK_HZ` (`core_portme.h`, 40 MHz).
 
 ## Adding a program
 

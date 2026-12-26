@@ -16,11 +16,12 @@
 #define ITERATIONS 10
 #endif
 
-/* Nominal clock, only used for CoreMark's whole-seconds printout. The
- * reported CoreMark/MHz comes straight from cycles and does not depend on
- * it. 25 MHz is the ULX3S board oscillator. */
+/* Clock behind CoreMark's seconds and iterations/s printout and its check
+ * that a run lasts 10 s. The reported CoreMark/MHz comes straight from cycles
+ * and does not depend on it. 40 MHz is the default core clock of the ULX3S
+ * build; one with another CLK_MHZ (fpga/Makefile) needs it changed here too. */
 #ifndef CLOCK_HZ
-#define CLOCK_HZ 25000000u
+#define CLOCK_HZ 40000000u
 #endif
 
 /* The standard "2K performance run" (seeds 0, 0, 0x66), whose CRCs
