@@ -8,7 +8,8 @@
 #                           +verilator+seed+N) instead of zero
 #   make SERIAL_UART=1      build/sim/soc_sim_uart
 #                           the real UART (SIM = 0, UART_DIV clocks per bit,
-#                           default 5); stdout is decoded from uart_txd
+#                           default 5; soc_sim_uart9 for UART_DIV=9);
+#                           stdout is decoded from uart_txd
 #
 # The knobs combine (BP_MODE=0 NPU_DMA_BYTES=4 builds soc_sim_bp0_dma4).
 #
@@ -23,7 +24,7 @@ RANDRESET     ?= 0
 SERIAL_UART   ?= 0
 UART_DIV      ?= 5
 
-VARIANT := $(if $(filter 1,$(BP_MODE)),,_bp$(BP_MODE))$(if $(filter 16,$(NPU_DMA_BYTES)),,_dma$(NPU_DMA_BYTES))$(if $(filter 1,$(RANDRESET)),_randreset)$(if $(filter 1,$(SERIAL_UART)),_uart)
+VARIANT := $(if $(filter 1,$(BP_MODE)),,_bp$(BP_MODE))$(if $(filter 16,$(NPU_DMA_BYTES)),,_dma$(NPU_DMA_BYTES))$(if $(filter 1,$(RANDRESET)),_randreset)$(if $(filter 1,$(SERIAL_UART)),_uart$(filter-out 5,$(UART_DIV)))
 
 SIM_DIR := $(BUILD_DIR)/sim
 SIM_BIN := $(SIM_DIR)/soc_sim$(VARIANT)
