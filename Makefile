@@ -7,6 +7,11 @@ include mk/toolchain.mk
         test test-iss test-isa test-isa-iss test-isa-rtl test-core test-variants \
         test-npu test-sw test-random test-fpga bench synth clean
 
+# Several targets below build the same simulators and firmware, so with -j
+# they would write one build directory at the same time. One target runs at a
+# time; the make it starts still gets all the jobs.
+.NOTPARALLEL:
+
 all: sim iss sw riscv-tests
 
 sim:
