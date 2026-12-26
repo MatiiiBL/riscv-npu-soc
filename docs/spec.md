@@ -31,9 +31,9 @@ bug. Change the document in the same commit as the behavior.
                  +--------------------------------------------------------------------------+
 ```
 
-- **Core:** in-order, 5-stage (IF, ID, EX, MEM, WB) RV32IM with full
-  forwarding, a dynamic branch predictor, and a retirement port used for
-  differential verification.
+- **Core:** in-order, 5-stage (IF, ID, EX, MEM, WB) RV32IM with forwarding
+  (interlocks for load data and products, section 6), a dynamic branch
+  predictor, and a retirement port used for differential verification.
 - **NPU:** an output-stationary systolic array of INT8 multiply-accumulate
   processing elements with INT32 accumulators, local operand buffers, a DMA
   engine on the second DMEM port and a fused bias / requantize / ReLU

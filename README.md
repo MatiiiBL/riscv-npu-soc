@@ -193,8 +193,8 @@ multiply-accumulate cells.
 **SoC** (`rtl/soc/`). The memories are Harvard: 64 KiB of IMEM and 256 KiB of DMEM, all
 block RAM.
 - **DMEM** is four word-interleaved, true dual-port banks. The CPU uses one 32-bit port,
-  and the NPU's DMA reads or writes 16 bytes per cycle on the other, so accelerator
-  traffic never stalls the CPU.
+  and the NPU's DMA uses the other, reading 16 bytes per cycle and writing results back
+  at up to 4, so accelerator traffic never stalls the CPU.
 - **Peripherals:** an address decoder also connects a UART transmitter, a simulation-exit
   register and the board LEDs.
 

@@ -70,11 +70,11 @@ Footprint of every program (`make -C sw size`, which reads each ELF's
 | recursion      |  3,964 |     636 |  3.4% |
 | crc32          |  3,720 |   6,768 |  5.7% |
 | sort           |  4,004 |  12,504 |  7.9% |
-| npu_gemm       | 14,980 |  76,556 | 32.3% |
-| npu_ksplit     |  9,028 |  82,576 | 34.6% |
-| npu_concurrent |  9,136 |  20,176 | 10.8% |
-| npu_oob        |  3,872 |     792 |  3.4% |
-| npu_overlap    |  2,900 |     624 |  3.4% |
+| npu_gemm       | 14,852 |  76,584 | 32.3% |
+| npu_ksplit     |  9,612 |  82,708 | 34.7% |
+| npu_concurrent |  8,676 |  20,228 | 10.8% |
+| npu_oob        |  3,972 |     860 |  3.5% |
+| npu_overlap    |  3,000 |     692 |  3.4% |
 | coremark       | 10,564 |   4,484 |  4.8% |
 | gemm           |  8,300 |  99,584 | 41.1% |
 | mnist          |  9,116 | 187,048 | 74.5% |

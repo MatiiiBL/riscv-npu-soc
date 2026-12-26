@@ -357,8 +357,9 @@ configuration is what the CI synthesis job reports:
 | 8 | 16 | 7001 | 1341 | 6029 | 16 | 66 | 0 |
 | 4 | 16 | 3509 | 529 | 2560 | 8 | 18 | 0 |
 
-At `ARR = 8`, `DMA_BYTES = 16` that is about 8% of the LUTs, 8% of the block
-RAMs and 42% of the 18x18 multipliers of the ULX3S's LFE5U-85F. Compared with
+At `ARR = 8`, `DMA_BYTES = 16` that is about 12% of the LUTs (9683, with 2 per
+CCU2C), 8% of the block RAMs and 42% of the 18x18 multipliers of the ULX3S's
+LFE5U-85F. Compared with
 the previous design, the row word registers (512 FF), the bias registers
 (256 FF) and the reuse tags (160 FF) add about 900 FF; the wide port adds
 about 600 LUT4 of lane rotation and block-boundary logic at 16 bytes. Per
@@ -473,7 +474,7 @@ that is never read.
   stride, rows and `K`. Batch-1 layers (`M = 1`) load each weight once and
   stay load-bound; they gain only from the wider port.
 - **The accumulator read-out mux** is the largest single block (about 26% of
-  the LUTs at `ARR = 8`, `DMA_BYTES = 16`) and grows as `ARR^2`. It is kept
+  the LUT4s at `ARR = 8`, `DMA_BYTES = 16`) and grows as `ARR^2`. It is kept
   because it reads the accumulators without disturbing them, which
   `ACC_KEEP` after a write-back needs. Shifting the results out through the
   array instead puts a multiplexer in front of every accumulator and has to

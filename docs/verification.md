@@ -102,9 +102,10 @@ against constants and reports through `SIM_EXIT`. On both predictor builds,
   `calls.S`, divider stall cycles for `muldiv.S`.
 
 `timing.S` measures the costs of spec section 6 cycle-exactly with two
-`rdcycle` reads around each case, once per predictor mode: one bubble per
-load-use pair, two per mispredicted branch, none for a correctly predicted
-taken branch, and 34 cycles in EX for a divide.
+`rdcycle` reads around each case, once per predictor mode: two bubbles for an
+instruction that uses the load right before it, one with an instruction in
+between, one for a product used right away, two per mispredicted branch, none
+for a correctly predicted taken branch, and 34 cycles in EX for a divide.
 
 `verif/core/illegal_words.py` covers the decoder's other half, what it must
 refuse: one word of every class of reserved encoding (126 words: unused
