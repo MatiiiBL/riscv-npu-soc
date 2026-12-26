@@ -37,6 +37,10 @@ endif
 TEST_CFLAGS := $(RV_FLAGS) -Ienv -I$(REPO_ROOT)/sw/common -I$(SUITE_DIR)/macros/scalar
 TEST_LDFLAGS := $(RV_FLAGS) $(RV_LDFLAGS) -T$(REPO_ROOT)/sw/common/link.ld
 
+# Every program includes the memory map and is linked with the firmware's
+# linker script.
+SW_COMMON := $(REPO_ROOT)/sw/common/soc_map.h $(REPO_ROOT)/sw/common/link.ld
+
 # A relative simulator path may be given from the repository root (as in
 # make test-isa-rtl RTL_SIM=build/sim/soc_sim_bp0) or from this directory.
 resolve = $(if $(filter /%,$(1)),$(1),$(if $(wildcard $(1)),$(abspath $(1)),$(REPO_ROOT)/$(1)))
@@ -44,11 +48,11 @@ resolve = $(if $(filter /%,$(1)),$(1),$(if $(wildcard $(1)),$(abspath $(1)),$(RE
 .PHONY: all run-iss run-rtl list clean
 all: $(ELFS)
 
-$(OUT)/rv32ui-p-%.elf: $(SUITE_DIR)/rv32ui/%.S env/riscv_test.h | $(OUT)
+$(OUT)/rv32ui-p-%.elf: $(SUITE_DIR)/rv32ui/%.S env/riscv_test.h $(SW_COMMON) | $(OUT)
 	$(RV_CC) $(TEST_CFLAGS) $(TEST_LDFLAGS) $< -o $@
 	$(RV_OBJDUMP) -d $@ > $(@:.elf=.dis)
 
-$(OUT)/rv32um-p-%.elf: $(SUITE_DIR)/rv32um/%.S env/riscv_test.h | $(OUT)
+$(OUT)/rv32um-p-%.elf: $(SUITE_DIR)/rv32um/%.S env/riscv_test.h $(SW_COMMON) | $(OUT)
 	$(RV_CC) $(TEST_CFLAGS) $(TEST_LDFLAGS) $< -o $@
 	$(RV_OBJDUMP) -d $@ > $(@:.elf=.dis)
 

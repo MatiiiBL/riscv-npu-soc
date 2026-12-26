@@ -66,6 +66,10 @@ SIM_BP0 := $(BUILD_DIR)/sim/soc_sim_bp0
 TEST_CFLAGS  := $(RV_FLAGS) -I. -I$(REPO_ROOT)/sw/common
 TEST_LDFLAGS := $(RV_LDFLAGS) -T$(REPO_ROOT)/sw/common/link.ld
 
+# Every program includes the memory map and is linked with the firmware's
+# linker script.
+SW_COMMON := $(REPO_ROOT)/sw/common/soc_map.h $(REPO_ROOT)/sw/common/link.ld
+
 ELFS := $(TESTS:%=$(OUT)/%.elf) $(OUT)/timing_bp1.elf $(OUT)/timing_bp0.elf
 
 # elf:exit:stdout:iss:nonzero, one word per test, holding the arguments of
@@ -89,11 +93,11 @@ all: run budget-sweep cli
 
 build: $(ELFS)
 
-$(OUT)/%.elf: %.S test.h | $(OUT)
+$(OUT)/%.elf: %.S test.h $(SW_COMMON) | $(OUT)
 	$(RV_CC) $(TEST_CFLAGS) $(TEST_LDFLAGS) $< -o $@
 	$(RV_OBJDUMP) -d $@ > $(@:.elf=.dis)
 
-$(OUT)/timing_bp%.elf: timing.S test.h | $(OUT)
+$(OUT)/timing_bp%.elf: timing.S test.h $(SW_COMMON) | $(OUT)
 	$(RV_CC) $(TEST_CFLAGS) -DBP_MODE=$* $(TEST_LDFLAGS) $< -o $@
 	$(RV_OBJDUMP) -d $@ > $(@:.elf=.dis)
 
