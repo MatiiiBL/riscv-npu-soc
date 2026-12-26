@@ -105,7 +105,7 @@ jobs:
           - name: riscv-tests, BP_MODE=0
             run: |
               make -j"$(nproc)" -C sim BP_MODE=0
-              make -j"$(nproc)" -C verif/riscv-tests run-rtl RTL_SIM="$PWD/build/sim/soc_sim_bp0"
+              make -j"$(nproc)" -C verif/riscv-tests run-rtl RTL_SIM=build/sim/soc_sim_bp0
           - name: directed core tests
             run: make -j"$(nproc)" test-core
           - name: predictor builds compared

@@ -37,6 +37,10 @@ endif
 TEST_CFLAGS := $(RV_FLAGS) -Ienv -I$(REPO_ROOT)/sw/common -I$(SUITE_DIR)/macros/scalar
 TEST_LDFLAGS := $(RV_FLAGS) $(RV_LDFLAGS) -T$(REPO_ROOT)/sw/common/link.ld
 
+# A relative simulator path may be given from the repository root (as in
+# make test-isa-rtl RTL_SIM=build/sim/soc_sim_bp0) or from this directory.
+resolve = $(if $(filter /%,$(1)),$(1),$(if $(wildcard $(1)),$(abspath $(1)),$(REPO_ROOT)/$(1)))
+
 .PHONY: all run-iss run-rtl list clean
 all: $(ELFS)
 
@@ -56,6 +60,7 @@ list:
 
 # Runs each ELF on SIM (an executable taking the ELF path; exit code 0 = pass).
 define run_suite
+	@test -x $(1) || { echo "error: no simulator at $(1)"; exit 1; }
 	@pass=0; fail=0; failed=""; \
 	for t in $(TESTS); do \
 	  if $(1) $(OUT)/$$t.elf > $(OUT)/$$t.$(2).log 2>&1; then pass=$$((pass+1)); \
@@ -66,10 +71,10 @@ define run_suite
 endef
 
 run-iss: all
-	$(call run_suite,$(ISS),iss)
+	$(call run_suite,$(call resolve,$(ISS)),iss)
 
 run-rtl: all
-	$(call run_suite,$(RTL_SIM),rtl)
+	$(call run_suite,$(call resolve,$(RTL_SIM)),rtl)
 
 clean:
 	rm -rf $(OUT)
