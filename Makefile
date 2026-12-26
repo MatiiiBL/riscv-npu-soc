@@ -53,7 +53,7 @@ test-variants: sw
 	$(MAKE) -C verif/core bp-compare randreset uart-serial
 	@for b in $(NPU_DMA_VARIANTS); do \
 	  $(MAKE) -C sim NPU_DMA_BYTES=$$b && \
-	  $(MAKE) -C sw test SIMS=build/sim/soc_sim_dma$$b || exit 1; \
+	  $(MAKE) -C sw test SIMS=$(BUILD_DIR)/sim/soc_sim_dma$$b || exit 1; \
 	done
 
 test-npu:
