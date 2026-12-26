@@ -2,8 +2,10 @@
 #
 #   make          build the tests and both simulators, run every test on
 #                 build/sim/soc_sim and build/sim/soc_sim_bp0, then
-#                 `budget-sweep` and `cli`
+#                 `illegal`, `budget-sweep` and `cli`
 #   make build    only build the test ELFs into build/verif/core/
+#   make illegal  run one word of every class of reserved encoding on both
+#                 simulators and the ISS; each must halt (illegal_words.py)
 #   make budget-sweep
 #                 cut uart_budget.S at every cycle (--max-cycles 1, 2, ...)
 #                 on both simulators and require difftest to pass for each
@@ -88,8 +90,8 @@ SW_TESTS := $(patsubst $(REPO_ROOT)/sw/tests/%/Makefile,%,$(wildcard $(REPO_ROOT
 
 SIM_UART := $(BUILD_DIR)/sim/soc_sim_uart
 
-.PHONY: all build sims run budget-sweep cli randreset bp-compare uart-serial clean
-all: run budget-sweep cli
+.PHONY: all build sims run illegal budget-sweep cli randreset bp-compare uart-serial clean
+all: run illegal budget-sweep cli
 
 build: $(ELFS)
 
@@ -108,6 +110,9 @@ sims:
 	$(MAKE) -C $(REPO_ROOT)/sim BP_MODE=1
 	$(MAKE) -C $(REPO_ROOT)/sim BP_MODE=0
 	$(MAKE) -C $(REPO_ROOT)/tools/iss
+
+illegal: build sims
+	$(PYTHON) illegal_words.py $(OUT)/halt_illegal.elf $(OUT)/illegal $(ISS) $(SIM_BP1) $(SIM_BP0)
 
 budget-sweep: build sims
 	$(PYTHON) budget_sweep.py --rtl $(SIM_BP1) --iss $(ISS) $(OUT)/uart_budget.elf $(OUT)/budget-sweep
