@@ -9,8 +9,9 @@
 #                 on both simulators and require difftest to pass for each
 #                 budget, so stdout must agree with the retired UART stores
 #   make cli      check that soc_sim accepts and rejects the same command
-#                 lines and ELF files as the ISS, and that both fail when
-#                 their output cannot be written (sim_cli.py)
+#                 lines and ELF files as the ISS, that both fail when their
+#                 output cannot be written, and that elf2hex.py rejects the
+#                 same ELF files (sim_cli.py)
 #   make randreset
 #                 run the riscv-tests and the firmware tests on
 #                 build/sim/soc_sim_randreset, whose unreset state starts

@@ -14,7 +14,7 @@ simulator given. A case passes when every simulator returns the expected
 exit code. Each run gets a 1 GiB
 address-space limit where the OS enforces one (Linux), so a loader that
 allocates p_memsz bytes before checking the segment aborts instead of
-exiting with 125.
+exiting with 125. tools/elf2hex.py must refuse the same ELF files.
 
 Output that cannot be written must not look like a passing run either: a
 file-size limit stands in for a full disk while the commit log of GOOD.elf
@@ -32,6 +32,7 @@ from pathlib import Path
 TIME_LIMIT = 10  # seconds per run; a good ELF here finishes in well under 1
 MEMORY_LIMIT = 1 << 30
 USAGE_ERROR = 125
+ELF2HEX = Path(__file__).resolve().parents[2] / "tools" / "elf2hex.py"
 
 
 def load_headers(data):
@@ -152,6 +153,14 @@ def main():
     ]:
         results.append((f"disk full: {name}", want,
                         {Path(sim).name: run_disk_full(sim, args, out, limit) for sim in sims}))
+
+    # elf2hex.py loads the FPGA's memories, so it must refuse the same files.
+    for name, args, want in runs:
+        if name.startswith("ELF: "):
+            r = subprocess.run([sys.executable, str(ELF2HEX), *args, "--imem", str(workdir / "imem.hex")],
+                               capture_output=True, timeout=TIME_LIMIT)
+            results.append((f"elf2hex, {name}", "an error" if want else "an image",
+                            {"elf2hex": "an error" if r.returncode else "an image"}))
 
     # The ISS has no clock and no --vcd.
     waves = workdir / "waves.vcd"
