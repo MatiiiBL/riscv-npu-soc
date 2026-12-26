@@ -11,6 +11,12 @@
 #                           default 5; soc_sim_uart9 for UART_DIV=9);
 #                           stdout is decoded from uart_txd
 #
+#   make HEX_BOOT=1         build/sim/soc_sim_hex
+#                           IMEM and DMEM start from the tools/elf2hex.py
+#                           images in soc_sim_hex.images/ (imem.hex,
+#                           dmem<b>.hex), like the block RAMs of the FPGA
+#                           build, not from the ELF on the command line
+#
 # The knobs combine (BP_MODE=0 NPU_DMA_BYTES=4 builds soc_sim_bp0_dma4).
 #
 # Tracing is compiled in but only enabled at run time by --vcd, so normal
@@ -23,8 +29,9 @@ NPU_DMA_BYTES ?= 16
 RANDRESET     ?= 0
 SERIAL_UART   ?= 0
 UART_DIV      ?= 5
+HEX_BOOT      ?= 0
 
-VARIANT := $(if $(filter 1,$(BP_MODE)),,_bp$(BP_MODE))$(if $(filter 16,$(NPU_DMA_BYTES)),,_dma$(NPU_DMA_BYTES))$(if $(filter 1,$(RANDRESET)),_randreset)$(if $(filter 1,$(SERIAL_UART)),_uart$(filter-out 5,$(UART_DIV)))
+VARIANT := $(if $(filter 1,$(BP_MODE)),,_bp$(BP_MODE))$(if $(filter 16,$(NPU_DMA_BYTES)),,_dma$(NPU_DMA_BYTES))$(if $(filter 1,$(RANDRESET)),_randreset)$(if $(filter 1,$(SERIAL_UART)),_uart$(filter-out 5,$(UART_DIV)))$(if $(filter 1,$(HEX_BOOT)),_hex)
 
 SIM_DIR := $(BUILD_DIR)/sim
 SIM_BIN := $(SIM_DIR)/soc_sim$(VARIANT)
@@ -46,6 +53,11 @@ ifeq ($(SERIAL_UART),1)
   CPP_DEFS   += -DSOC_SIM_SERIAL_UART -DSOC_SIM_UART_DIV=$(UART_DIV)
 else
   SOC_PARAMS := -GSIM=1
+endif
+
+# The model reads the files when it starts, so one build runs any program.
+ifeq ($(HEX_BOOT),1)
+  SOC_PARAMS += '-GIMEM_INIT="$(SIM_BIN).images/imem.hex"' '-GDMEM_INIT="$(SIM_BIN).images/dmem"'
 endif
 
 RTL_DIR  := $(REPO_ROOT)/rtl

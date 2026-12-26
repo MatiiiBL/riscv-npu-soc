@@ -28,6 +28,10 @@
 #                 line, and require hello to have waited on UART_STATUS; also
 #                 cut uart.S at every cycle (stdout against the commit log)
 #                 and require uart_budget.S, which does not poll, to fail
+#   make hex-boot
+#                 run firmware tests on simulators whose memories start from
+#                 the tools/elf2hex.py images, as in the FPGA bitstream, with
+#                 four DMEM banks and with one
 #
 # Each test is a bare-metal assembly program that checks its own results and
 # reports through SIM_EXIT like the riscv-tests (0 = pass, (case << 1) | 1 =
@@ -90,7 +94,7 @@ SW_TESTS := $(patsubst $(REPO_ROOT)/sw/tests/%/Makefile,%,$(wildcard $(REPO_ROOT
 
 SIM_UART := $(BUILD_DIR)/sim/soc_sim_uart
 
-.PHONY: all build sims run illegal budget-sweep cli randreset bp-compare uart-serial clean
+.PHONY: all build sims run illegal budget-sweep cli randreset bp-compare uart-serial hex-boot clean
 all: run illegal budget-sweep cli
 
 build: $(ELFS)
@@ -165,6 +169,29 @@ uart-serial: build
 	  echo "FAIL: uart_budget lost bytes on the line, but soc_sim_uart exited with $$rc"; exit 1; fi; \
 	echo "serial UART: bytes lost on the line fail the run (exit code $$rc)"
 	$(PYTHON) budget_sweep.py --rtl $(SIM_UART) $(OUT)/uart.elf $(OUT)/budget-sweep-uart
+
+# The simulators otherwise load the ELF straight into the memories, so only
+# this covers what elf2hex.py writes, the bank interleaving and $readmemh.
+# The images win over the ELF on the command line, halt_ecall.elf, which would
+# print nothing and exit with 2.
+HEX_PROGRAMS := hello printf crc32 npu_overlap
+hex-boot: build
+	$(MAKE) -C $(REPO_ROOT)/sw
+	$(MAKE) -C $(REPO_ROOT)/sim HEX_BOOT=1
+	$(MAKE) -C $(REPO_ROOT)/sim HEX_BOOT=1 NPU_DMA_BYTES=4
+	@status=0; \
+	for spec in soc_sim_hex:4 soc_sim_dma4_hex:1; do \
+	  name=$${spec%:*}; banks=$${spec#*:}; sim=$(BUILD_DIR)/sim/$$name; \
+	  mkdir -p $$sim.images; \
+	  for p in $(HEX_PROGRAMS); do \
+	    out=$(OUT)/$$p.$$name.out; \
+	    $(PYTHON) $(REPO_ROOT)/tools/elf2hex.py $(BUILD_DIR)/sw/$$p.elf --imem $$sim.images/imem.hex \
+	      --dmem $$sim.images/dmem --dmem-banks $$banks || exit 1; \
+	    if $$sim --quiet $(OUT)/halt_ecall.elf > $$out && cmp -s $(REPO_ROOT)/sw/tests/$$p/expected.txt $$out; \
+	    then echo "PASS $$p on $$name (memory images, $$banks DMEM bank(s))"; \
+	    else echo "FAIL $$p on $$name (memory images, $$banks DMEM bank(s); see $$out)"; status=1; fi; \
+	  done; \
+	done; exit $$status
 
 run: build sims
 	@pass=0; fail=0; \

@@ -114,6 +114,8 @@ jobs:
             run: make -j"$(nproc)" -C verif/core randreset
           - name: serial UART
             run: make -j"$(nproc)" -C verif/core uart-serial
+          - name: firmware from the FPGA memory images
+            run: make -j"$(nproc)" -C verif/core hex-boot
           - name: firmware
             run: make -j"$(nproc)" test-sw
           - name: firmware, NPU_DMA_BYTES=4

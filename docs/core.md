@@ -403,6 +403,7 @@ fast`. Knobs select variants, and they combine:
 | `NPU_DMA_BYTES=4` (or 8) | `soc_sim_dma4` | narrower NPU port, fewer DMEM banks |
 | `RANDRESET=1` | `soc_sim_randreset` | `--x-initial unique --x-assign unique`: every unreset flop and memory starts random (seed 1, or `+verilator+seed+N`) |
 | `SERIAL_UART=1` | `soc_sim_uart` | `SIM = 0`, `UART_DIV = 5`: the real UART, with stdout decoded from `uart_txd` |
+| `HEX_BOOT=1` | `soc_sim_hex` | memories start from the `tools/elf2hex.py` images in `soc_sim_hex.images/`, as on the FPGA, not from the ELF |
 
 Tracing is compiled in and only enabled by `--vcd`. The command line and
 the ELF checks are the ISS's (`tools/iss`): `--max-cycles` is decimal only,
@@ -462,6 +463,7 @@ and about 4 M cycles/s while writing a commit log.
 | riscv-tests and firmware from random initial state, seeds 1-3 | `make -C verif/core randreset` | 3 x (48 + 11) |
 | predictor builds give identical commit logs | `make -C verif/core bp-compare` | 74/74 programs |
 | firmware output over the real serial UART, every budget of `uart.S`, line errors fail the run | `make -C verif/core uart-serial` | 11/11 tests, 141 budgets |
+| firmware from the FPGA's memory images, 4 DMEM banks and 1 | `make -C verif/core hex-boot` | 8/8 runs |
 | lint | `make lint` | clean |
 | synthesis | `make -C rtl synth-check` | see section 9 |
 
