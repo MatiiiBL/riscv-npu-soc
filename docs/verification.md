@@ -365,6 +365,11 @@ with 4300 iterations on the ISS must print the same score to within 1%, so
 the port's 32-bit arithmetic holds for runs as long as CoreMark's rules ask
 for.
 
+`make test` does not run the benchmarks on the RTL. CI runs `make bench` as a
+job of its own, which fails if an NPU result differs from the software kernel, an
+MNIST prediction from the Python model, or a CoreMark CRC from its reference.
+It does not compare cycle counts: they depend on the compiler version.
+
 ## 7. Continuous integration
 
 `.github/workflows/ci.yml` runs on every push and pull request, on Ubuntu
@@ -374,7 +379,7 @@ for.
 |-----|------|
 | `ISS (g++)`, `ISS (clang++)` | ISS build with `-Werror`, `make test-iss`, `make test-isa-iss`, a check that the riscv-tests refuse to run without their submodule, the firmware tests on the ISS (`make -C sw test SIMS=build/iss/iss`, the NPU tests also with other array sizes), `make -C sw npu-sweep`, 100 random difftest seeds (ISS on both sides) and `make -C verif/random selftest` |
 | `NPU (lint, cocotb)` | `make lint` for every RTL top, `make test-npu` |
-| `RTL (<test>)` | one job each, in parallel: `make test-isa-rtl`, the riscv-tests on `soc_sim_bp0`, `make test-core`, `bp-compare`, `randreset`, `uart-serial`, `hex-boot`, `make test-sw`, the firmware tests on `soc_sim_dma4` and on `soc_sim_dma8`, `make test-random`, and the random difftest on `soc_sim_bp0` |
+| `RTL (<test>)` | one job each, in parallel: `make test-isa-rtl`, the riscv-tests on `soc_sim_bp0`, `make test-core`, `bp-compare`, `randreset`, `uart-serial`, `hex-boot`, `make bench`, `make test-sw`, the firmware tests on `soc_sim_dma4` and on `soc_sim_dma8`, `make test-random`, and the random difftest on `soc_sim_bp0` |
 | `Synthesis (Yosys, ECP5)` | `synth_ecp5` of `npu_top` and `soc_top` with the cell counts in the job summary, `make test-fpga` (the FPGA build rules, with stand-ins for the tools), then the ULX3S place and route, timing report and bitstream |
 
 The firmware toolchain is Ubuntu's `clang`, `lld` and `llvm` (clang 18 has

@@ -116,6 +116,8 @@ jobs:
             run: make -j"$(nproc)" -C verif/core uart-serial
           - name: firmware from the FPGA memory images
             run: make -j"$(nproc)" -C verif/core hex-boot
+          - name: benchmarks
+            run: make -j"$(nproc)" bench
           - name: firmware
             run: make -j"$(nproc)" test-sw
           - name: firmware, NPU_DMA_BYTES=4
