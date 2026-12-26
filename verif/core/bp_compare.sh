@@ -10,8 +10,10 @@
 # or the NPU's BUSY flag while polling, so their commit logs may differ and
 # only their output and exit code are compared. Matching logs are deleted
 # as soon as they are compared, to keep the disk footprint small. Exits
-# nonzero if any program differs, or if an ELF is missing (so an empty or
-# stale test list cannot pass by running nothing).
+# nonzero if any program differs, if a simulator fails (exit code 125, for
+# example because the disk is full and both logs stop at the same place), or
+# if an ELF is missing (so an empty or stale test list cannot pass by running
+# nothing).
 set -u
 
 MAX_CYCLES=50000000   # the longest program here needs about 13 M
@@ -32,15 +34,17 @@ for elf in "$@"; do
         continue
     fi
     test=$(basename "$elf" .elf)
+    logs_match=yes
     for sim in "$sim_a" "$sim_b"; do
         name=$(basename "$sim")
         "$sim" --quiet --max-cycles $MAX_CYCLES --commit-log "$dir/$test.$name.commit" "$elf" \
             > "$dir/$test.$name.out" 2> /dev/null
-        echo $? > "$dir/$test.$name.exit"
+        rc=$?
+        echo $rc > "$dir/$test.$name.exit"
+        [ $rc -ne 125 ] || logs_match=no
     done
     a=$dir/$test.$(basename "$sim_a")
     b=$dir/$test.$(basename "$sim_b")
-    logs_match=yes
     case $timed in
         *" $test "*) ;;
         *) cmp -s "$a.commit" "$b.commit" || logs_match=no ;;

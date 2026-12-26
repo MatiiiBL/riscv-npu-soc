@@ -494,7 +494,7 @@ async def test_requant_random(dut):
 
 @cocotb.test()
 async def test_strides(dut):
-    """Row strides larger than the row length (and zero) on A, B and C."""
+    """Row strides larger than the row length, zero and negative on A, B and C."""
     tb = await Testbench.create(dut, "strides")
     for i in range(16):
         m, n, k = ARR, tb.rng.randint(1, ARR), tb.rng.randint(1, min(200, KMAX))
@@ -507,6 +507,22 @@ async def test_strides(dut):
         if i == 15:
             strides[2] = 0                      # rows overwrite each other in order
         await tb.run_op(Op(a=tb.matrix(m, k), b=tb.matrix(n, k),
+                           a_stride=strides[0], b_stride=strides[1], c_stride=strides[2],
+                           quant=quant(8, out_int8)))
+    # Rows stored bottom-up: the address is that of the last row in memory and
+    # the stride is negative, which works because row addresses wrap modulo
+    # 2^32. One operand at a time, then all three.
+    for i in range(8):
+        m, n, k = ARR, ARR, tb.rng.randint(1, min(200, KMAX))
+        out_int8 = bool(i & 1)
+        steps = [round4(k), round4(k), round4(n if out_int8 else 4 * n)]
+        addrs, strides = [A_REGION, B_REGION, C_REGION], list(steps)
+        for operand, rows in enumerate((m, n, m)):
+            if i // 2 in (operand, 3):
+                addrs[operand] += (rows - 1) * steps[operand]
+                strides[operand] = -steps[operand]
+        await tb.run_op(Op(a=tb.matrix(m, k), b=tb.matrix(n, k),
+                           a_addr=addrs[0], b_addr=addrs[1], c_addr=addrs[2],
                            a_stride=strides[0], b_stride=strides[1], c_stride=strides[2],
                            quant=quant(8, out_int8)))
 

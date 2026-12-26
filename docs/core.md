@@ -403,6 +403,7 @@ fast`. Knobs select variants, and they combine:
 | `NPU_DMA_BYTES=4` (or 8) | `soc_sim_dma4` | narrower NPU port, fewer DMEM banks |
 | `RANDRESET=1` | `soc_sim_randreset` | `--x-initial unique --x-assign unique`: every unreset flop and memory starts random (seed 1, or `+verilator+seed+N`) |
 | `SERIAL_UART=1` | `soc_sim_uart` | `SIM = 0`, `UART_DIV = 5`: the real UART, with stdout decoded from `uart_txd` |
+| `HEX_BOOT=1` | `soc_sim_hex` | memories start from the `tools/elf2hex.py` images in `soc_sim_hex.images/`, as on the FPGA, not from the ELF |
 
 Tracing is compiled in and only enabled by `--vcd`. The command line and
 the ELF checks are the ISS's (`tools/iss`): `--max-cycles` is decimal only,
@@ -456,11 +457,13 @@ and about 4 M cycles/s while writing a commit log.
 | riscv-tests rv32ui + rv32um, `BP_MODE = 1` | `make test-isa-rtl` | 48/48 |
 | same, `BP_MODE = 0` | `make test-isa-rtl RTL_SIM=build/sim/soc_sim_bp0` | 48/48 |
 | directed tests, both builds, with difftest and `--stats` checks | `make -C verif/core` | 32/32 runs |
-| stdout agrees with retirement for every `--max-cycles` budget | `make -C verif/core budget-sweep` | 101 + 111 budgets (bp1 + bp0) |
-| `soc_sim` and the ISS reject the same ELFs and command lines | `make -C verif/core cli` | 31/31 cases |
+| stdout agrees with retirement for every `--max-cycles` budget | `make -C verif/core budget-sweep` | every budget up to the end of the run, both builds |
+| every class of reserved encoding halts, both builds, same commit log as the ISS | `make -C verif/core illegal` | 126/126 words |
+| `soc_sim` and the ISS reject the same ELFs and command lines, and fail when their output cannot be written; `elf2hex.py` rejects the same ELFs | `make -C verif/core cli` | 55/55 cases |
 | riscv-tests and firmware from random initial state, seeds 1-3 | `make -C verif/core randreset` | 3 x (48 + 11) |
 | predictor builds give identical commit logs | `make -C verif/core bp-compare` | 74/74 programs |
-| firmware output over the real serial UART, every budget of `uart.S`, line errors fail the run | `make -C verif/core uart-serial` | 11/11 tests, 141 budgets |
+| firmware output over the real serial UART, every budget of `uart.S`, line errors fail the run | `make -C verif/core uart-serial` | 11/11 tests, every budget |
+| firmware from the FPGA's memory images, 4 DMEM banks and 1 | `make -C verif/core hex-boot` | 8/8 runs |
 | lint | `make lint` | clean |
 | synthesis | `make -C rtl synth-check` | see section 9 |
 
@@ -522,7 +525,7 @@ CPI (`soc_sim --stats`); cycles include the 4-cycle pipeline fill:
 
 | Program | `BP_MODE = 1` cycles / CPI | `BP_MODE = 0` cycles / CPI | Notes |
 |---------|---------------------------|----------------------------|-------|
-| `sw/bench/coremark` | 3544897 / 1.345 | 4126399 / 1.566 | 2.855 vs 2.453 CoreMark/MHz; 9.7% vs 58.8% of branches mispredicted |
+| `sw/bench/coremark` | 3544898 / 1.345 | 4126400 / 1.566 | 2.855 vs 2.453 CoreMark/MHz; 9.7% vs 58.8% of branches mispredicted |
 | `sw/bench/gemm` | 13187098 / 1.021 | 14432925 / 1.118 | whole run, software and NPU GEMMs |
 | `sw/tests/hello` | 1630 / 1.675 | 1908 / 1.961 | 973 instructions, 389 load-use bubbles, 198 divider stall cycles; 34 vs 173 mispredicts |
 | `verif/core/calls` | 27491 / 1.199 | 32971 / 1.437 | recursive fib(15), returns to varying call sites |

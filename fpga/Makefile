@@ -8,6 +8,7 @@
 #   make report          utilization and Fmax of the last place and route
 #   make seeds           place and route once per seed in SEEDS, Fmax of each
 #   make lint            Verilator lint of the board top
+#   make selftest        check these rules with stand-ins for the FPGA tools
 #   make prog            load the bitstream into the board's SRAM over USB
 #
 # FW names a program in sw/tests/ or sw/bench/ (default hello); its ELF is
@@ -62,7 +63,7 @@ SOURCES := $(patsubst $(REPO_ROOT)/%,../%,$(abspath $(shell $(EXPAND_F); expand 
 FW_DIR = $(firstword $(patsubst $(REPO_ROOT)/sw/%/Makefile,%,\
            $(wildcard $(REPO_ROOT)/sw/tests/$(FW)/Makefile $(REPO_ROOT)/sw/bench/$(FW)/Makefile)))
 
-.PHONY: all synth report seeds lint prog clean FORCE
+.PHONY: all synth report seeds lint selftest prog clean FORCE
 all: $(BIT)
 
 RUN_LABEL = FW=$(FW), CLK_MHZ=$(CLK_MHZ), NPU_DMA_BYTES=$(NPU_DMA_BYTES), seed $(SEED)
@@ -72,6 +73,11 @@ synth: $(REPORT)
 
 report: $(REPORT)
 	@$(PYTHON) report.py --label "$(RUN_LABEL)" --paths 1 $(REPORT)
+
+# nextpnr writes its outputs before it exits nonzero for a missed constraint.
+# Without this, the next make would take pulse.config for a finished step and
+# pack it. The report of the failed run stays: python3 report.py $(REPORT).
+.DELETE_ON_ERROR:
 
 # A step reruns when its settings change, not only when its inputs do: each
 # settings file is rewritten only if its content differs.
@@ -85,6 +91,10 @@ $(FW_OUT)/synth.settings: FORCE
 
 $(FW_OUT)/pnr.settings: FORCE
 	$(call settings,CLK_MHZ=$(CLK_MHZ) SEED=$(SEED) $(NEXTPNR_FLAGS))
+
+# A sweep has its own seeds, so SEED is not among its settings.
+$(FW_OUT)/seeds.settings: FORCE
+	$(call settings,CLK_MHZ=$(CLK_MHZ) $(NEXTPNR_FLAGS))
 
 # sw/ decides whether the ELF is out of date; the images are only rewritten
 # when it was.
@@ -130,7 +140,7 @@ seeds: $(SEED_REPORTS)
 	@$(PYTHON) report.py --label "FW=$(FW), CLK_MHZ=$(CLK_MHZ), NPU_DMA_BYTES=$(NPU_DMA_BYTES)" \
 	  --seeds $(foreach s,$(SEEDS),$(s)=$(FW_OUT)/seed$(s)/report.json)
 
-$(FW_OUT)/seed%/report.json: $(NETLIST) $(LPF)
+$(FW_OUT)/seed%/report.json: $(NETLIST) $(LPF) $(FW_OUT)/seeds.settings
 	@mkdir -p $(@D)
 	$(NEXTPNR) $(DEVICE) --json $< --lpf $(LPF) --freq $(CLK_MHZ) --seed $* \
 	  --timing-allow-fail --report $@ --log $(@D)/nextpnr.log -q $(NEXTPNR_FLAGS)
@@ -145,6 +155,9 @@ lint:
 	    -F $(BOARD_DIR)/ulx3s.f --top-module ulx3s_top -GCLK_MHZ=$$mhz || exit 1; \
 	  echo "lint ulx3s_top (CLK_MHZ=$$mhz): clean"; \
 	done
+
+selftest:
+	$(PYTHON) test_flow.py $(OUT)/selftest
 
 prog: $(BIT)
 	$(OPENFPGALOADER) -b ulx3s $(BIT)

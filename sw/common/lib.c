@@ -62,8 +62,9 @@ static void emit_number(sink_t *s, uint32_t v, unsigned base, int negative, int 
 }
 
 /*
- * Supports %d %i %u %x %X %c %s %p %% with an optional '0' flag, a width and
- * an 'l' length modifier (long is 32 bits on ilp32, so it changes nothing).
+ * Supports %d %i %u %x %X %c %s %p %% with an optional '0' flag, a width
+ * (ignored by %c and %p) and an 'l' length modifier (long is 32 bits on
+ * ilp32, so it changes nothing).
  */
 static void format(sink_t *s, const char *fmt, va_list ap) {
     for (; *fmt; fmt++) {

@@ -2,14 +2,18 @@
 #
 #   make          build the tests and both simulators, run every test on
 #                 build/sim/soc_sim and build/sim/soc_sim_bp0, then
-#                 `budget-sweep` and `cli`
+#                 `illegal`, `budget-sweep` and `cli`
 #   make build    only build the test ELFs into build/verif/core/
+#   make illegal  run one word of every class of reserved encoding on both
+#                 simulators and the ISS; each must halt (illegal_words.py)
 #   make budget-sweep
 #                 cut uart_budget.S at every cycle (--max-cycles 1, 2, ...)
 #                 on both simulators and require difftest to pass for each
 #                 budget, so stdout must agree with the retired UART stores
 #   make cli      check that soc_sim accepts and rejects the same command
-#                 lines and ELF files as the ISS (sim_cli.py)
+#                 lines and ELF files as the ISS, that both fail when their
+#                 output cannot be written, and that elf2hex.py rejects the
+#                 same ELF files (sim_cli.py)
 #   make randreset
 #                 run the riscv-tests and the firmware tests on
 #                 build/sim/soc_sim_randreset, whose unreset state starts
@@ -24,6 +28,10 @@
 #                 line, and require hello to have waited on UART_STATUS; also
 #                 cut uart.S at every cycle (stdout against the commit log)
 #                 and require uart_budget.S, which does not poll, to fail
+#   make hex-boot
+#                 run firmware tests on simulators whose memories start from
+#                 the tools/elf2hex.py images, as in the FPGA bitstream, with
+#                 four DMEM banks and with one
 #
 # Each test is a bare-metal assembly program that checks its own results and
 # reports through SIM_EXIT like the riscv-tests (0 = pass, (case << 1) | 1 =
@@ -64,6 +72,10 @@ SIM_BP0 := $(BUILD_DIR)/sim/soc_sim_bp0
 TEST_CFLAGS  := $(RV_FLAGS) -I. -I$(REPO_ROOT)/sw/common
 TEST_LDFLAGS := $(RV_LDFLAGS) -T$(REPO_ROOT)/sw/common/link.ld
 
+# Every program includes the memory map and is linked with the firmware's
+# linker script.
+SW_COMMON := $(REPO_ROOT)/sw/common/soc_map.h $(REPO_ROOT)/sw/common/link.ld
+
 ELFS := $(TESTS:%=$(OUT)/%.elf) $(OUT)/timing_bp1.elf $(OUT)/timing_bp0.elf
 
 # elf:exit:stdout:iss:nonzero, one word per test, holding the arguments of
@@ -82,16 +94,16 @@ SW_TESTS := $(patsubst $(REPO_ROOT)/sw/tests/%/Makefile,%,$(wildcard $(REPO_ROOT
 
 SIM_UART := $(BUILD_DIR)/sim/soc_sim_uart
 
-.PHONY: all build sims run budget-sweep cli randreset bp-compare uart-serial clean
-all: run budget-sweep cli
+.PHONY: all build sims run illegal budget-sweep cli randreset bp-compare uart-serial hex-boot clean
+all: run illegal budget-sweep cli
 
 build: $(ELFS)
 
-$(OUT)/%.elf: %.S test.h | $(OUT)
+$(OUT)/%.elf: %.S test.h $(SW_COMMON) | $(OUT)
 	$(RV_CC) $(TEST_CFLAGS) $(TEST_LDFLAGS) $< -o $@
 	$(RV_OBJDUMP) -d $@ > $(@:.elf=.dis)
 
-$(OUT)/timing_bp%.elf: timing.S test.h | $(OUT)
+$(OUT)/timing_bp%.elf: timing.S test.h $(SW_COMMON) | $(OUT)
 	$(RV_CC) $(TEST_CFLAGS) -DBP_MODE=$* $(TEST_LDFLAGS) $< -o $@
 	$(RV_OBJDUMP) -d $@ > $(@:.elf=.dis)
 
@@ -103,12 +115,21 @@ sims:
 	$(MAKE) -C $(REPO_ROOT)/sim BP_MODE=0
 	$(MAKE) -C $(REPO_ROOT)/tools/iss
 
+illegal: build sims
+	$(PYTHON) illegal_words.py $(OUT)/halt_illegal.elf $(OUT)/illegal $(ISS) $(SIM_BP1) $(SIM_BP0)
+
 budget-sweep: build sims
 	$(PYTHON) budget_sweep.py --rtl $(SIM_BP1) --iss $(ISS) $(OUT)/uart_budget.elf $(OUT)/budget-sweep
 	$(PYTHON) budget_sweep.py --rtl $(SIM_BP0) --iss $(ISS) $(OUT)/uart_budget.elf $(OUT)/budget-sweep-bp0
 
+# The last step cuts the logs of both predictor builds at the same place, as a
+# full disk would; bp_compare.sh must not take them for two matching runs.
 cli: build sims
-	$(PYTHON) sim_cli.py $(OUT)/fwd.elf $(OUT)/sim_cli $(SIM_BP1) $(ISS)
+	$(PYTHON) sim_cli.py $(OUT)/fwd.elf $(OUT)/uart.elf $(OUT)/sim_cli $(SIM_BP1) $(ISS)
+	@if (trap '' XFSZ; ulimit -f 8; \
+	     sh ./bp_compare.sh $(SIM_BP1) $(SIM_BP0) $(OUT)/bp-compare-cut "" $(OUT)/calls.elf) > $(OUT)/bp-compare-cut.log; \
+	then echo "FAIL: bp_compare.sh accepts commit logs that were cut short"; exit 1; \
+	else echo "PASS: bp_compare.sh rejects commit logs that were cut short"; fi
 
 # The suites take a simulator as one command word, so each seed gets a
 # two-line wrapper that passes +verilator+seed+N.
@@ -148,6 +169,29 @@ uart-serial: build
 	  echo "FAIL: uart_budget lost bytes on the line, but soc_sim_uart exited with $$rc"; exit 1; fi; \
 	echo "serial UART: bytes lost on the line fail the run (exit code $$rc)"
 	$(PYTHON) budget_sweep.py --rtl $(SIM_UART) $(OUT)/uart.elf $(OUT)/budget-sweep-uart
+
+# The simulators otherwise load the ELF straight into the memories, so only
+# this covers what elf2hex.py writes, the bank interleaving and $readmemh.
+# The images win over the ELF on the command line, halt_ecall.elf, which would
+# print nothing and exit with 2.
+HEX_PROGRAMS := hello printf crc32 npu_overlap
+hex-boot: build
+	$(MAKE) -C $(REPO_ROOT)/sw
+	$(MAKE) -C $(REPO_ROOT)/sim HEX_BOOT=1
+	$(MAKE) -C $(REPO_ROOT)/sim HEX_BOOT=1 NPU_DMA_BYTES=4
+	@status=0; \
+	for spec in soc_sim_hex:4 soc_sim_dma4_hex:1; do \
+	  name=$${spec%:*}; banks=$${spec#*:}; sim=$(BUILD_DIR)/sim/$$name; \
+	  mkdir -p $$sim.images; \
+	  for p in $(HEX_PROGRAMS); do \
+	    out=$(OUT)/$$p.$$name.out; \
+	    $(PYTHON) $(REPO_ROOT)/tools/elf2hex.py $(BUILD_DIR)/sw/$$p.elf --imem $$sim.images/imem.hex \
+	      --dmem $$sim.images/dmem --dmem-banks $$banks || exit 1; \
+	    if $$sim --quiet $(OUT)/halt_ecall.elf > $$out && cmp -s $(REPO_ROOT)/sw/tests/$$p/expected.txt $$out; \
+	    then echo "PASS $$p on $$name (memory images, $$banks DMEM bank(s))"; \
+	    else echo "FAIL $$p on $$name (memory images, $$banks DMEM bank(s); see $$out)"; status=1; fi; \
+	  done; \
+	done; exit $$status
 
 run: build sims
 	@pass=0; fail=0; \

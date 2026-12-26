@@ -70,11 +70,11 @@ Footprint of every program (`make -C sw size`, which reads each ELF's
 | recursion      |  3,964 |     636 |  3.4% |
 | crc32          |  3,720 |   6,768 |  5.7% |
 | sort           |  4,004 |  12,504 |  7.9% |
-| npu_gemm       | 14,980 |  76,556 | 32.3% |
-| npu_ksplit     |  9,028 |  82,576 | 34.6% |
-| npu_concurrent |  9,136 |  20,176 | 10.8% |
-| npu_oob        |  3,872 |     792 |  3.4% |
-| npu_overlap    |  2,900 |     624 |  3.4% |
+| npu_gemm       | 14,852 |  76,584 | 32.3% |
+| npu_ksplit     |  9,612 |  82,708 | 34.7% |
+| npu_concurrent |  8,676 |  20,228 | 10.8% |
+| npu_oob        |  3,972 |     860 |  3.5% |
+| npu_overlap    |  3,000 |     692 |  3.4% |
 | coremark       | 10,564 |   4,484 |  4.8% |
 | gemm           |  8,300 |  99,584 | 41.1% |
 | mnist          |  9,116 | 187,048 | 74.5% |
@@ -85,9 +85,12 @@ Footprint of every program (`make -C sw size`, which reads each ELF's
 
 `sw/common/lib.c` provides `putchar`, `puts`, `printf`, `snprintf`,
 `vsnprintf`, `memset`, `memcpy`, `memcmp`, `strlen` and `strcmp`. The
-formatter supports `%d %i %u %x %X %c %s %p %%` with a `0` flag, a field
-width and an ignored `l` modifier (long is 32 bits). It has no `-` flag, no
-precision, no 64-bit and no floating-point conversions; `fmt_ratio()` in
+formatter supports `%d %i %u %x %X %c %s %p %%`, a `0` flag for the numbers,
+a field width for the numbers and `%s` (`%c` and `%p` ignore one), and an
+ignored `l` modifier (long is 32 bits). It has no `-` flag, no precision, no
+64-bit and no floating-point conversions. A NULL buffer means the UART, so
+`snprintf(NULL, 0, ...)` prints the text instead of only measuring it; pass a
+buffer of any size for that. `fmt_ratio()` in
 `sw/lib/bench.h` prints fixed-point ratios instead. `soc.h` adds
 `uart_putc`, `sim_exit`, `rdcycle`, `rdinstret` and `REG32()` for MMIO.
 
@@ -324,7 +327,8 @@ detected`: its reporting rules require a 10-second run so that a coarse
 timer cannot distort a published score. A simulation lasts milliseconds of
 simulated time and counts cycles exactly, so the rule does not apply; the
 CRC check is what decides pass or fail, and the score is an unofficial
-CoreMark/MHz.
+CoreMark/MHz. On a board, `ITERATIONS=1200` and up lasts the 10 seconds at 40
+MHz; the seconds CoreMark prints assume `CLOCK_HZ` (`core_portme.h`, 40 MHz).
 
 ## Adding a program
 

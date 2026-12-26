@@ -6,7 +6,7 @@
 #   make SEED=7 OPS=1000 another random seed / longer regression
 #   make TEST=test_k_split
 #
-# Exits nonzero if any test fails. Build output goes to build/npu/.
+# Exits nonzero if any test fails. Build output goes to $(BUILD_DIR)/npu/.
 
 include ../../mk/toolchain.mk
 
@@ -18,7 +18,8 @@ OPS  ?= 300
 TEST ?=
 
 RUN_ARGS := $(foreach c,$(CONFIGS),--config $(c)) --kmax $(KMAX) --seed $(SEED) \
-            --random-ops $(OPS) $(foreach t,$(TEST),--test $(t))
+            --random-ops $(OPS) $(foreach t,$(TEST),--test $(t)) \
+            --build-dir $(BUILD_DIR)/npu
 
 .PHONY: all test waves clean
 all: test

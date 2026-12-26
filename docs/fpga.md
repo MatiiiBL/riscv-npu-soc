@@ -118,6 +118,7 @@ firmware toolchain is the usual one (`mk/toolchain.mk`).
 | `make synth` (root), `make -C fpga synth` | synthesis and place and route plus the report, no bitstream |
 | `make -C fpga seeds -j8` | place and route the same netlist once per seed in `SEEDS` (default 1-8), Fmax table |
 | `make -C fpga lint` | Verilator `-Wall` lint of the board top, with and without the PLL |
+| `make test-fpga` (root), `make -C fpga selftest` | checks what these rules rerun, with stand-ins for Yosys, nextpnr and ecppack |
 | `make -C fpga prog` | `openFPGALoader -b ulx3s build/fpga/pulse_<FW>.bit` |
 
 `FW` is any program in `sw/tests/` or `sw/bench/` (default `hello`); its ELF
@@ -159,7 +160,8 @@ sum of squares 1..100 = 338350
 ```
 
 On the board `SIM_EXIT` has no effect: after `main` returns, `crt0` writes
-the exit code there and then spins, so a program prints once per reset.
+the exit code there and then spins, so a program prints once per reset. F1
+does not reload the memories (section 10).
 Firmware that wants a visible result on its own can write it to `LEDS`.
 These commands are documented, not tested here: no board was attached
 while this flow was written, so "done" meant a bitstream that builds and
@@ -304,7 +306,8 @@ pipeline if needed.
 
 The `Synthesis (Yosys, ECP5)` job in `.github/workflows/ci.yml` installs
 the pinned OSS CAD Suite (which includes nextpnr-ecp5 and ecppack), reports
-the cell counts of `npu_top` and `soc_top`, lints the board top, runs
+the cell counts of `npu_top` and `soc_top`, lints the board top, checks the
+build rules (`make test-fpga`), runs
 `make -C fpga FW=hello`, writes `make -C fpga report` (utilization, Fmax,
 critical path) to the job summary, and uploads `pulse_hello.bit` with the
 nextpnr report and log as the `ulx3s-hello` artifact. A missed timing
@@ -319,5 +322,10 @@ constraint fails the job.
   and place and route (2-3 minutes), since Yosys prunes IMEM bit columns
   that are constant in the image, which rules out patching block RAM
   contents in an existing bitstream.
+- The F1 reset restarts the core but leaves the block RAMs as they are, and
+  `crt0` clears `.bss` only, so on a rerun `.data` holds what the last run
+  left there. `hello` does not care; `npu_overlap`, which writes over one of
+  its initialized arrays, passes once and then reports a failure. Load the
+  bitstream again for a fresh start.
 - Only UART TX, the LEDs and one button are wired; the SDRAM, the other
   buttons and the GPIO headers are unused.

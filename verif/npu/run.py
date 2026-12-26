@@ -2,7 +2,7 @@
 """Build npu_top with Verilator and run the cocotb suite for each configuration.
 
     run.py [--config ARR:DMA_BYTES[:KMAX] ...] [--kmax 1024] [--seed 1]
-           [--random-ops 300] [--test NAME] [--waves]
+           [--random-ops 300] [--test NAME] [--waves] [--build-dir DIR]
 
 A configuration without its own KMAX uses --kmax. The defaults are the
 shipped sizes (8:4, 8:8, 8:16, 4:16, all at KMAX 1024) and two corners
@@ -35,7 +35,7 @@ DEFAULT_CONFIGS = ["8:4", "8:8", "8:16", "4:16", "3:4:16", "1:16:16"]
 
 def run_config(arr: int, dma_bytes: int, kmax: int,
                args: argparse.Namespace) -> tuple[int, int]:
-    build_dir = REPO / "build" / "npu" / f"arr{arr}_k{kmax}_d{dma_bytes}"
+    build_dir = args.build_dir.resolve() / f"arr{arr}_k{kmax}_d{dma_bytes}"
     runner = get_runner("verilator")
     runner.build(
         sources=rtl_sources(),
@@ -80,6 +80,8 @@ def main() -> int:
     parser.add_argument("--random-ops", type=int, default=300)
     parser.add_argument("--test", action="append", help="run only this test (repeatable)")
     parser.add_argument("--waves", action="store_true", help="dump an FST waveform")
+    parser.add_argument("--build-dir", type=Path, default=REPO / "build" / "npu",
+                        help="where the configurations are built (default build/npu)")
     args = parser.parse_args()
 
     summary = []

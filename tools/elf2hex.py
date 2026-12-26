@@ -24,6 +24,7 @@ import sys
 IMEM_BASE, IMEM_SIZE = 0x0000_0000, 64 * 1024
 DMEM_BASE, DMEM_SIZE = 0x1000_0000, 256 * 1024
 
+ET_EXEC = 2
 EM_RISCV = 243
 PT_LOAD = 1
 
@@ -40,17 +41,21 @@ def load_segments(path):
         raise ElfError(f"{path}: not an ELF file")
     if data[4] != 1 or data[5] != 1:
         raise ElfError(f"{path}: not a 32-bit little-endian ELF")
-    (machine,) = struct.unpack_from("<H", data, 18)
+    # The same checks as the simulators' loaders, so an object file, say, is
+    # an error and not an empty image.
+    etype, machine = struct.unpack_from("<HH", data, 16)
     if machine != EM_RISCV:
         raise ElfError(f"{path}: not a RISC-V ELF")
+    if etype != ET_EXEC:
+        raise ElfError(f"{path}: not an executable")
     (phoff,) = struct.unpack_from("<I", data, 28)
     phentsize, phnum = struct.unpack_from("<HH", data, 42)
+    if phentsize < 32 or phoff + phnum * phentsize > len(data):
+        raise ElfError(f"{path}: bad program header table")
 
     segments = []
     for i in range(phnum):
         off = phoff + i * phentsize
-        if off + 32 > len(data):
-            raise ElfError(f"{path}: program header table is truncated")
         p_type, p_offset, _vaddr, p_paddr, p_filesz, p_memsz = struct.unpack_from(
             "<6I", data, off
         )
@@ -58,6 +63,8 @@ def load_segments(path):
             continue
         if p_filesz > p_memsz or p_offset + p_filesz > len(data):
             raise ElfError(f"{path}: PT_LOAD segment lies outside the file")
+        if p_memsz > DMEM_SIZE:
+            raise ElfError(f"{path}: PT_LOAD segment is larger than any memory")
         body = data[p_offset : p_offset + p_filesz] + bytes(p_memsz - p_filesz)
         segments.append((p_paddr, body))
     return segments

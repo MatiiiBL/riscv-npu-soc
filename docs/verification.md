@@ -7,7 +7,7 @@ has to slip past more than one independent check to reach the board:
 |-------|-----------|-----------------|----------|---------|
 | ISA compliance | riscv-tests `rv32ui` + `rv32um` (48 tests) | self-checking tests | `verif/riscv-tests/` | `make test-isa` |
 | Core, directed | short pipeline-hazard programs | their own constants, the ISS through difftest, `--stats` counters, the cycle costs of spec section 6 | `verif/core/` | `make test-core` |
-| Simulator variants | both predictor builds, random initial state, the real serial UART, 4- and 8-byte NPU DMA ports | each other, and the riscv-tests and firmware checks | `verif/core/` | `make test-variants` |
+| Simulator variants | both predictor builds, random initial state, the real serial UART, the FPGA's memory images, 4- and 8-byte NPU DMA ports | each other, and the riscv-tests and firmware checks | `verif/core/` | `make test-variants` |
 | Core, random | constrained-random RV32IM programs | ISS, commit log line by line | `verif/random/`, `tools/rvgen/`, `tools/difftest.py` | `make test-random` |
 | NPU unit | cocotb tests of `npu_top` | Python golden model | `verif/npu/` | `make test-npu` |
 | Firmware | C tests, including NPU driver tests | `expected.txt`, on both simulators; the NPU tests also on the ISS for ARR 1 to 8 crossed with six KMAX values (`make -C sw npu-sweep`), by their own software reference | `sw/tests/` | `make test-sw` |
@@ -102,12 +102,20 @@ against constants and reports through `SIM_EXIT`. On both predictor builds,
   `calls.S`, divider stall cycles for `muldiv.S`.
 
 `timing.S` measures the costs of spec section 6 cycle-exactly with two
-`rdcycle` reads around each case, once per predictor mode: one bubble per
-load-use pair, two per mispredicted branch, none for a correctly predicted
-taken branch, and 34 cycles in EX for a divide. `make test-core` finally runs
+`rdcycle` reads around each case, once per predictor mode: two bubbles for an
+instruction that uses the load right before it, one with an instruction in
+between, one for a product used right away, two per mispredicted branch, none
+for a correctly predicted taken branch, and 34 cycles in EX for a divide.
+
+`verif/core/illegal_words.py` covers the decoder's other half, what it must
+refuse: one word of every class of reserved encoding (126 words: unused
+opcodes, `funct3` and `funct7` values, `SYSTEM` forms) is patched into
+`halt_illegal.S`, and both predictor builds must halt on it with exit code 3
+and the ISS's commit log. `make test-core` finally runs
 `verif/core/sim_cli.py`, which requires `soc_sim` and the ISS to accept and
 reject the same command lines and malformed ELF files with the same exit
-codes (spec 7.1).
+codes (spec 7.1), and to exit with 125 when the commit log or stdout cannot
+be written, so that a full disk does not look like a passing run.
 
 `make test-variants` checks the simulator builds whose behavior must not
 differ from the default one:
@@ -125,6 +133,10 @@ differ from the default one:
 - `uart-serial`: a build with the real UART (`SIM = 0`) must deliver every
   firmware test's output intact over the serial line, and `hello` must have
   found the transmitter busy, so the backpressure path is exercised.
+- `hex-boot`: four firmware tests on builds whose memories start from the
+  `tools/elf2hex.py` images through `$readmemh`, as in the FPGA bitstream, and
+  not from the ELF; with four DMEM banks and with one. No other test runs
+  those images or checks their bank order.
 - the firmware tests on `soc_sim_dma4` and `soc_sim_dma8`, whose NPU DMA
   port moves 4 or 8 bytes per access instead of 16 (DMEM in 1 or 2 banks
   instead of 4), so the NPU reads its operands in more, smaller blocks.
@@ -349,6 +361,16 @@ that poll the NPU or read `cycle`, and the full firmware stack (crt0, the
 mini libc, the NPU driver). Firmware that does neither can also go through
 `difftest.py` directly for an instruction-level comparison.
 
+`make test-sw` also runs `make -C sw coremark-score`: CoreMark with 10 and
+with 4300 iterations on the ISS must print the same score to within 1%, so
+the port's 32-bit arithmetic holds for runs as long as CoreMark's rules ask
+for.
+
+`make test` does not run the benchmarks on the RTL. CI runs `make bench` as a
+job of its own, which fails if an NPU result differs from the software kernel, an
+MNIST prediction from the Python model, or a CoreMark CRC from its reference.
+It does not compare cycle counts: they depend on the compiler version.
+
 ## 7. Continuous integration
 
 `.github/workflows/ci.yml` runs on every push and pull request, on Ubuntu
@@ -358,8 +380,8 @@ mini libc, the NPU driver). Firmware that does neither can also go through
 |-----|------|
 | `ISS (g++)`, `ISS (clang++)` | ISS build with `-Werror`, `make test-iss`, `make test-isa-iss`, a check that the riscv-tests refuse to run without their submodule, the firmware tests on the ISS (`make -C sw test SIMS=build/iss/iss`, the NPU tests also with other array sizes), `make -C sw npu-sweep`, 100 random difftest seeds (ISS on both sides) and `make -C verif/random selftest` |
 | `NPU (lint, cocotb)` | `make lint` for every RTL top, `make test-npu` |
-| `RTL (<test>)` | one job each, in parallel: `make test-isa-rtl`, the riscv-tests on `soc_sim_bp0`, `make test-core`, `bp-compare`, `randreset`, `uart-serial`, `make test-sw`, the firmware tests on `soc_sim_dma4` and on `soc_sim_dma8`, `make test-random`, and the random difftest on `soc_sim_bp0` |
-| `Synthesis (Yosys, ECP5)` | `synth_ecp5` of `npu_top` and `soc_top` with the cell counts in the job summary, then the ULX3S place and route, timing report and bitstream |
+| `RTL (<test>)` | one job each, in parallel: `make test-isa-rtl`, the riscv-tests on `soc_sim_bp0`, `make test-core`, `bp-compare`, `randreset`, `uart-serial`, `hex-boot`, `make bench`, `make test-sw`, the firmware tests on `soc_sim_dma4` and on `soc_sim_dma8`, `make test-random`, and the random difftest on `soc_sim_bp0` |
+| `Synthesis (Yosys, ECP5)` | `synth_ecp5` of `npu_top` and `soc_top` with the cell counts in the job summary, `make test-fpga` (the FPGA build rules, with stand-ins for the tools), then the ULX3S place and route, timing report and bitstream |
 
 The firmware toolchain is Ubuntu's `clang`, `lld` and `llvm` (clang 18 has
 the RISC-V target, and `mk/toolchain.mk` uses the plain tool names when there
