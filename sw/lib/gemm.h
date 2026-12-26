@@ -18,8 +18,10 @@
 #include <stdint.h>
 #include "soc_map.h"
 
-/* One GEMM. Strides are in bytes; the NPU needs every address and stride to
- * be a multiple of 4, the software kernels accept any value. */
+/* One GEMM. Strides are in bytes. The NPU needs every address and stride to
+ * be a multiple of 4. The software kernels accept any A and B, and any INT8 C;
+ * the bias and an INT32 C (address and stride) must be multiples of 4 for them
+ * too, since the core has no misaligned accesses. */
 typedef struct {
     const int8_t  *a;         /* A[0][0]: M x K, row-major                     */
     const int8_t  *b;         /* B[0][0]: N x K, row-major (B transposed)      */

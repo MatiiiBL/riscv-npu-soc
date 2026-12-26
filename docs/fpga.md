@@ -160,7 +160,8 @@ sum of squares 1..100 = 338350
 ```
 
 On the board `SIM_EXIT` has no effect: after `main` returns, `crt0` writes
-the exit code there and then spins, so a program prints once per reset.
+the exit code there and then spins, so a program prints once per reset. F1
+does not reload the memories (section 10).
 Firmware that wants a visible result on its own can write it to `LEDS`.
 These commands are documented, not tested here: no board was attached
 while this flow was written, so "done" meant a bitstream that builds and
@@ -321,5 +322,10 @@ constraint fails the job.
   and place and route (2-3 minutes), since Yosys prunes IMEM bit columns
   that are constant in the image, which rules out patching block RAM
   contents in an existing bitstream.
+- The F1 reset restarts the core but leaves the block RAMs as they are, and
+  `crt0` clears `.bss` only, so on a rerun `.data` holds what the last run
+  left there. `hello` does not care; `npu_overlap`, which writes over one of
+  its initialized arrays, passes once and then reports a failure. Load the
+  bitstream again for a fresh start.
 - Only UART TX, the LEDs and one button are wired; the SDRAM, the other
   buttons and the GPIO headers are unused.

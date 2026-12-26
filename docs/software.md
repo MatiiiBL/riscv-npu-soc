@@ -85,9 +85,12 @@ Footprint of every program (`make -C sw size`, which reads each ELF's
 
 `sw/common/lib.c` provides `putchar`, `puts`, `printf`, `snprintf`,
 `vsnprintf`, `memset`, `memcpy`, `memcmp`, `strlen` and `strcmp`. The
-formatter supports `%d %i %u %x %X %c %s %p %%` with a `0` flag, a field
-width and an ignored `l` modifier (long is 32 bits). It has no `-` flag, no
-precision, no 64-bit and no floating-point conversions; `fmt_ratio()` in
+formatter supports `%d %i %u %x %X %c %s %p %%`, a `0` flag for the numbers,
+a field width for the numbers and `%s` (`%c` and `%p` ignore one), and an
+ignored `l` modifier (long is 32 bits). It has no `-` flag, no precision, no
+64-bit and no floating-point conversions. A NULL buffer means the UART, so
+`snprintf(NULL, 0, ...)` prints the text instead of only measuring it; pass a
+buffer of any size for that. `fmt_ratio()` in
 `sw/lib/bench.h` prints fixed-point ratios instead. `soc.h` adds
 `uart_putc`, `sim_exit`, `rdcycle`, `rdinstret` and `REG32()` for MMIO.
 
