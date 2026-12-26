@@ -118,6 +118,7 @@ firmware toolchain is the usual one (`mk/toolchain.mk`).
 | `make synth` (root), `make -C fpga synth` | synthesis and place and route plus the report, no bitstream |
 | `make -C fpga seeds -j8` | place and route the same netlist once per seed in `SEEDS` (default 1-8), Fmax table |
 | `make -C fpga lint` | Verilator `-Wall` lint of the board top, with and without the PLL |
+| `make test-fpga` (root), `make -C fpga selftest` | checks what these rules rerun, with stand-ins for Yosys, nextpnr and ecppack |
 | `make -C fpga prog` | `openFPGALoader -b ulx3s build/fpga/pulse_<FW>.bit` |
 
 `FW` is any program in `sw/tests/` or `sw/bench/` (default `hello`); its ELF
@@ -304,7 +305,8 @@ pipeline if needed.
 
 The `Synthesis (Yosys, ECP5)` job in `.github/workflows/ci.yml` installs
 the pinned OSS CAD Suite (which includes nextpnr-ecp5 and ecppack), reports
-the cell counts of `npu_top` and `soc_top`, lints the board top, runs
+the cell counts of `npu_top` and `soc_top`, lints the board top, checks the
+build rules (`make test-fpga`), runs
 `make -C fpga FW=hello`, writes `make -C fpga report` (utilization, Fmax,
 critical path) to the job summary, and uploads `pulse_hello.bit` with the
 nextpnr report and log as the `ulx3s-hello` artifact. A missed timing

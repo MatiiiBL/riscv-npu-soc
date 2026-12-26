@@ -178,6 +178,8 @@ jobs:
           python3 .github/scripts/synth_report.py --top soc_top --stat build/synth-check/stat.txt
       - name: Lint the ULX3S board top
         run: make -C fpga lint
+      - name: FPGA build rules
+        run: make test-fpga
       - name: ULX3S bitstream (hello)
         run: |
           nextpnr-ecp5 --version

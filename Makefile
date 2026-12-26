@@ -5,7 +5,7 @@ include mk/toolchain.mk
 
 .PHONY: all sim iss sw riscv-tests lint venv \
         test test-iss test-isa test-isa-iss test-isa-rtl test-core test-variants \
-        test-npu test-sw test-random bench synth clean
+        test-npu test-sw test-random test-fpga bench synth clean
 
 all: sim iss sw riscv-tests
 
@@ -67,7 +67,11 @@ test-sw: sim iss sw
 test-random: sim iss
 	$(MAKE) -C verif/random
 
-test: lint test-iss test-isa test-core test-variants test-npu test-sw test-random
+# The FPGA build rules, with stand-ins for Yosys, nextpnr and ecppack.
+test-fpga:
+	$(MAKE) -C fpga selftest
+
+test: lint test-iss test-isa test-core test-variants test-npu test-sw test-random test-fpga
 
 bench: sim sw
 	$(MAKE) -C sw bench
