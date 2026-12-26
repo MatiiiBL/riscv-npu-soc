@@ -33,7 +33,8 @@ RVGEN     := $(REPO_ROOT)/tools/rvgen/rvgen.py
 DIFFTEST  := $(REPO_ROOT)/tools/difftest.py
 GEN_FLAGS := $(RV_FLAGS) $(RV_LDFLAGS) -T$(REPO_ROOT)/sw/common/link.ld -I$(REPO_ROOT)/sw/common
 
-SEED_LIST := $(shell seq $(SEED_START) $$(($(SEED_START) + $(SEEDS) - 1)))
+# %.0f, because macOS's seq prints 1000000 as 1e+06.
+SEED_LIST := $(shell seq -f %.0f $(SEED_START) $$(($(SEED_START) + $(SEEDS) - 1)))
 RUNS      := $(addprefix run-,$(SEED_LIST))
 
 .PHONY: all summary prepare selftest clean $(RUNS)
