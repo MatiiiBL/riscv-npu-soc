@@ -334,6 +334,10 @@ int main(int argc, char **argv) {
         vcd = std::make_unique<VerilatedVcdC>();
         top->trace(vcd.get(), 99);
         vcd->open(opt.vcd);
+        if (!vcd->isOpen()) {
+            std::fprintf(stderr, "soc_sim: cannot write %s: %s\n", opt.vcd, std::strerror(errno));
+            return EXIT_USAGE;
+        }
     }
     // Waveform time in ps (the VCD timescale): a nominal 10 ns clock, so
     // cycle n of the run starts at n * 10 ns.
@@ -496,14 +500,21 @@ int main(int argc, char **argv) {
     }
 #endif
 
-    std::fflush(stdout);
+    // ferror() also reports a write that failed earlier in the run, when the
+    // stream's buffer filled up.
+    bool io_ok = std::fflush(stdout) == 0 && std::ferror(stdout) == 0;
     if (log != nullptr) {
-        std::fclose(log);
+        io_ok = std::ferror(log) == 0 && io_ok;
+        io_ok = std::fclose(log) == 0 && io_ok;
     }
     if (vcd) {
         vcd->close();
     }
     top->final();
+    if (!io_ok) {
+        std::fprintf(stderr, "soc_sim: error writing stdout or the commit log\n");
+        return EXIT_USAGE;
+    }
 
     const uint64_t cycles = perf.cycles;
     const uint64_t instret = perf.instret;

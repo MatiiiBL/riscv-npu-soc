@@ -9,7 +9,8 @@
 #                 on both simulators and require difftest to pass for each
 #                 budget, so stdout must agree with the retired UART stores
 #   make cli      check that soc_sim accepts and rejects the same command
-#                 lines and ELF files as the ISS (sim_cli.py)
+#                 lines and ELF files as the ISS, and that both fail when
+#                 their output cannot be written (sim_cli.py)
 #   make randreset
 #                 run the riscv-tests and the firmware tests on
 #                 build/sim/soc_sim_randreset, whose unreset state starts
@@ -107,8 +108,14 @@ budget-sweep: build sims
 	$(PYTHON) budget_sweep.py --rtl $(SIM_BP1) --iss $(ISS) $(OUT)/uart_budget.elf $(OUT)/budget-sweep
 	$(PYTHON) budget_sweep.py --rtl $(SIM_BP0) --iss $(ISS) $(OUT)/uart_budget.elf $(OUT)/budget-sweep-bp0
 
+# The last step cuts the logs of both predictor builds at the same place, as a
+# full disk would; bp_compare.sh must not take them for two matching runs.
 cli: build sims
-	$(PYTHON) sim_cli.py $(OUT)/fwd.elf $(OUT)/sim_cli $(SIM_BP1) $(ISS)
+	$(PYTHON) sim_cli.py $(OUT)/fwd.elf $(OUT)/uart.elf $(OUT)/sim_cli $(SIM_BP1) $(ISS)
+	@if (trap '' XFSZ; ulimit -f 8; \
+	     sh ./bp_compare.sh $(SIM_BP1) $(SIM_BP0) $(OUT)/bp-compare-cut "" $(OUT)/calls.elf) > $(OUT)/bp-compare-cut.log; \
+	then echo "FAIL: bp_compare.sh accepts commit logs that were cut short"; exit 1; \
+	else echo "PASS: bp_compare.sh rejects commit logs that were cut short"; fi
 
 # The suites take a simulator as one command word, so each seed gets a
 # two-line wrapper that passes +verilator+seed+N.

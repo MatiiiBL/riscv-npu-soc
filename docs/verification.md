@@ -107,7 +107,8 @@ load-use pair, two per mispredicted branch, none for a correctly predicted
 taken branch, and 34 cycles in EX for a divide. `make test-core` finally runs
 `verif/core/sim_cli.py`, which requires `soc_sim` and the ISS to accept and
 reject the same command lines and malformed ELF files with the same exit
-codes (spec 7.1).
+codes (spec 7.1), and to exit with 125 when the commit log or stdout cannot
+be written, so that a full disk does not look like a passing run.
 
 `make test-variants` checks the simulator builds whose behavior must not
 differ from the default one:

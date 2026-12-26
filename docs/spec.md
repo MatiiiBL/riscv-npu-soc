@@ -379,7 +379,7 @@ simulator that does not have them.
   `0` if the value written is 0, otherwise `value & 0xff`, or `1` if that is 0.
 - Other endings: halt on `ECALL`/`EBREAK` -> exit code `2`; illegal
   instruction -> `3`; `--max-cycles` exceeded -> `124`. Usage and ELF-load
-  errors exit with `125`.
+  errors, and output that cannot be written, exit with `125`.
 - The serial-UART build `soc_sim_uart` (`make -C sim SERIAL_UART=1`) takes
   stdout from its `uart_txd` line instead. If the line does not carry
   exactly the bytes written to `UART_TX`, or a frame is malformed, it says

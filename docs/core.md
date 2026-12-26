@@ -457,7 +457,7 @@ and about 4 M cycles/s while writing a commit log.
 | same, `BP_MODE = 0` | `make test-isa-rtl RTL_SIM=build/sim/soc_sim_bp0` | 48/48 |
 | directed tests, both builds, with difftest and `--stats` checks | `make -C verif/core` | 32/32 runs |
 | stdout agrees with retirement for every `--max-cycles` budget | `make -C verif/core budget-sweep` | 101 + 111 budgets (bp1 + bp0) |
-| `soc_sim` and the ISS reject the same ELFs and command lines | `make -C verif/core cli` | 31/31 cases |
+| `soc_sim` and the ISS reject the same ELFs and command lines, and fail when their output cannot be written | `make -C verif/core cli` | 38/38 cases |
 | riscv-tests and firmware from random initial state, seeds 1-3 | `make -C verif/core randreset` | 3 x (48 + 11) |
 | predictor builds give identical commit logs | `make -C verif/core bp-compare` | 74/74 programs |
 | firmware output over the real serial UART, every budget of `uart.S`, line errors fail the run | `make -C verif/core uart-serial` | 11/11 tests, 141 budgets |

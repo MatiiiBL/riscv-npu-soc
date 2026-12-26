@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks that soc_sim and the ISS accept and reject the same inputs.
 
-    sim_cli.py GOOD.elf WORKDIR SIM...
+    sim_cli.py GOOD.elf UART.elf WORKDIR SIM...
 
 Spec 7.1 gives both simulators a common command line (--max-cycles with a
 decimal number, --commit-log, --quiet, one program) and one set of exit
@@ -14,10 +14,16 @@ simulator given. A case passes when every simulator returns the expected
 exit code. Each run gets a 1 GiB
 address-space limit where the OS enforces one (Linux), so a loader that
 allocates p_memsz bytes before checking the segment aborts instead of
-exiting with 125. Exits nonzero if any case fails.
+exiting with 125.
+
+Output that cannot be written must not look like a passing run either: a
+file-size limit stands in for a full disk while the commit log of GOOD.elf
+or the stdout of UART.elf (a passing program that prints) is written, and
+every simulator must exit with 125. Exits nonzero if any case fails.
 """
 
 import resource
+import signal
 import struct
 import subprocess
 import sys
@@ -81,6 +87,7 @@ def cli_cases(elf):
         ("--max-cycles too big", ["--max-cycles", "18446744073709551616", elf], USAGE_ERROR),
         ("--max-cycles missing", [elf, "--max-cycles"], USAGE_ERROR),
         ("--commit-log missing", [elf, "--commit-log"], USAGE_ERROR),
+        ("--commit-log unwritable", ["--commit-log", "/nonexistent/log", elf], USAGE_ERROR),
         ("unknown option", ["--bogus", elf], USAGE_ERROR),
         ("two programs", [elf, elf], USAGE_ERROR),
         ("no program", [], USAGE_ERROR),
@@ -104,8 +111,26 @@ def run(sim, args):
         return "timeout"
 
 
+def run_disk_full(sim, args, stdout_path, limit):
+    """Runs with stdout in a file and every file capped at `limit` bytes. With
+    SIGXFSZ ignored, a write past the cap fails with EFBIG, as one on a full
+    disk fails with ENOSPC."""
+    def cap_files():
+        signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))
+
+    with open(stdout_path, "wb") as out:
+        try:
+            r = subprocess.run([sim, "--quiet", *args], stdout=out, stderr=subprocess.DEVNULL,
+                               timeout=TIME_LIMIT, preexec_fn=cap_files)
+            return r.returncode
+        except subprocess.TimeoutExpired:
+            return "timeout"
+
+
 def main():
-    good_path, workdir, sims = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:]
+    good_path, uart_path = Path(sys.argv[1]), Path(sys.argv[2])
+    workdir, sims = Path(sys.argv[3]), sys.argv[4:]
     workdir.mkdir(parents=True, exist_ok=True)
     good = good_path.read_bytes()
 
@@ -116,13 +141,34 @@ def main():
         runs.append((f"ELF: {name}", [str(path)], want))
     runs += [(f"CLI: {name}", args, want) for name, args, want in cli_cases(str(good_path))]
 
+    results = [(name, want, {Path(sim).name: run(sim, args) for sim in sims}) for name, args, want in runs]
+
+    log, out = str(workdir / "capped.log"), workdir / "capped.out"
+    for name, args, limit, want in [
+        ("commit log fits", ["--commit-log", log, str(good_path)], 1 << 20, 0),
+        ("commit log cut short", ["--commit-log", log, str(good_path)], 1024, USAGE_ERROR),
+        ("stdout fits", [str(uart_path)], 1 << 20, 0),
+        ("stdout cut short", [str(uart_path)], 1, USAGE_ERROR),
+    ]:
+        results.append((f"disk full: {name}", want,
+                        {Path(sim).name: run_disk_full(sim, args, out, limit) for sim in sims}))
+
+    # The ISS has no clock and no --vcd.
+    waves = workdir / "waves.vcd"
+    waves.write_bytes(b"")
+    for sim in (s for s in sims if Path(s).name.startswith("soc_sim")):
+        code = run(sim, ["--vcd", str(waves), str(good_path)])
+        results.append(("--vcd", "0 and a waveform",
+                        {Path(sim).name: "0 and a waveform" if code == 0 and waves.stat().st_size else code}))
+        results.append(("--vcd unwritable", USAGE_ERROR,
+                        {Path(sim).name: run(sim, ["--vcd", "/nonexistent/waves.vcd", str(good_path)])}))
+
     failed = 0
-    for name, args, want in runs:
-        got = {Path(sim).name: run(sim, args) for sim in sims}
+    for name, want, got in results:
         if any(code != want for code in got.values()):
             failed += 1
             print(f"FAIL {name}: expected {want}, got {got}")
-    print(f"simulator command line and ELF checks: {len(runs) - failed} passed, {failed} failed")
+    print(f"simulator command line, ELF and output checks: {len(results) - failed} passed, {failed} failed")
     return 1 if failed else 0
 
 
