@@ -6,6 +6,7 @@
 #                             the NPU tests also on the ISS with NPU_ARRS sizes
 #   make npu-sweep            the NPU tests on the ISS for every ARR x KMAX in
 #                             SWEEP_ARRS x SWEEP_KMAXS
+#   make coremark-score       CoreMark's printed score, a short run against a long one
 #   make bench [SIM=...]      run bench/ on one simulator (default: RTL), write
 #                             build/bench/results.{md,json}
 #   make size                 IMEM/DMEM footprint of every program
@@ -21,7 +22,7 @@ PROGRAMS     := $(notdir $(PROGRAM_DIRS))
 # is absolute is used as is.
 sim_path = $(foreach s,$(1),$(if $(wildcard $(s)),$(abspath $(s)),$(REPO_ROOT)/$(s)))
 
-.PHONY: all test npu-sweep bench size clean $(PROGRAM_DIRS)
+.PHONY: all test npu-sweep coremark-score bench size clean $(PROGRAM_DIRS)
 all: $(PROGRAM_DIRS)
 
 $(PROGRAM_DIRS):
@@ -88,6 +89,31 @@ npu-sweep: all
 	done; \
 	echo "npu-sweep: $$pass passed, $$skip skipped (unsupported sizes), $$fail failed"; \
 	[ $$fail -eq 0 ]
+
+# The CoreMark port computes its score in 32-bit arithmetic, so a long run
+# (a valid one is at least 10 s, 400 M cycles at 40 MHz) must not overflow
+# it. The score does not depend on the length of the run, so CoreMark is built
+# with 10 iterations and with SCORE_ITERATIONS, both run on the ISS at the same
+# time (seconds; its cycle counter counts instructions), and the two scores
+# must agree within 1%. At 4300 iterations neither 10^6 * iterations nor
+# 10 * cycles fits in 32 bits any more.
+SCORE_ITERATIONS ?= 4300
+SCORE_DIR        := $(BUILD_DIR)/sw/coremark-score
+coremark-score:
+	@pids=; \
+	for n in 10 $(SCORE_ITERATIONS); do \
+	  dir=$(SCORE_DIR)/$$n; mkdir -p $$dir; \
+	  { $(MAKE) -s -C bench/coremark BUILD_DIR=$$dir ITERATIONS=$$n > $$dir/build.log 2>&1 && \
+	    $(call sim_path,$(ISS)) --quiet --max-cycles 4000000000 $$dir/sw/coremark.elf > $$dir/out; } & \
+	  pids="$$pids $$!"; \
+	done; \
+	status=0; for pid in $$pids; do wait $$pid || status=1; done; \
+	score() { sed -n 's/^BENCH coremark .*coremark_per_mhz=\([0-9.]*\) .*/\1/p' $(SCORE_DIR)/$$1/out; }; \
+	short=$$(score 10); long=$$(score $(SCORE_ITERATIONS)); \
+	awk -v s="$$short" -v l="$$long" 'BEGIN { exit !(s > 0 && l > 0.99 * s && l < 1.01 * s) }' || status=1; \
+	if [ $$status -eq 0 ]; then verdict=PASS; else verdict=FAIL; fi; \
+	echo "$$verdict coremark score: $$short after 10 iterations, $$long after $(SCORE_ITERATIONS)"; \
+	exit $$status
 
 SIM ?= $(RTL_SIM)
 bench: all

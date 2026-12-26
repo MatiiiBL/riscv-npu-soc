@@ -522,7 +522,7 @@ CPI (`soc_sim --stats`); cycles include the 4-cycle pipeline fill:
 
 | Program | `BP_MODE = 1` cycles / CPI | `BP_MODE = 0` cycles / CPI | Notes |
 |---------|---------------------------|----------------------------|-------|
-| `sw/bench/coremark` | 3544897 / 1.345 | 4126399 / 1.566 | 2.855 vs 2.453 CoreMark/MHz; 9.7% vs 58.8% of branches mispredicted |
+| `sw/bench/coremark` | 3544898 / 1.345 | 4126400 / 1.566 | 2.855 vs 2.453 CoreMark/MHz; 9.7% vs 58.8% of branches mispredicted |
 | `sw/bench/gemm` | 13187098 / 1.021 | 14432925 / 1.118 | whole run, software and NPU GEMMs |
 | `sw/tests/hello` | 1630 / 1.675 | 1908 / 1.961 | 973 instructions, 389 load-use bubbles, 198 divider stall cycles; 34 vs 173 mispredicts |
 | `verif/core/calls` | 27491 / 1.199 | 32971 / 1.437 | recursive fib(15), returns to varying call sites |

@@ -62,6 +62,7 @@ test-npu:
 test-sw: sim iss sw
 	$(MAKE) -C sw test
 	$(MAKE) -C sw npu-sweep
+	$(MAKE) -C sw coremark-score
 
 test-random: sim iss
 	$(MAKE) -C verif/random

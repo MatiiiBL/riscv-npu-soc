@@ -350,6 +350,11 @@ that poll the NPU or read `cycle`, and the full firmware stack (crt0, the
 mini libc, the NPU driver). Firmware that does neither can also go through
 `difftest.py` directly for an instruction-level comparison.
 
+`make test-sw` also runs `make -C sw coremark-score`: CoreMark with 10 and
+with 4300 iterations on the ISS must print the same score to within 1%, so
+the port's 32-bit arithmetic holds for runs as long as CoreMark's rules ask
+for.
+
 ## 7. Continuous integration
 
 `.github/workflows/ci.yml` runs on every push and pull request, on Ubuntu

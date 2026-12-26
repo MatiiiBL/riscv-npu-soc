@@ -71,8 +71,12 @@ void portable_fini(core_portable *p) {
 
     CORE_TICKS cycles = get_time();
     char score[RATIO_BUF];
-    /* CoreMark/MHz = iterations / (cycles / 10^6). */
-    fmt_ratio(score, res->iterations * 1000000u, cycles, 3);
+    /* CoreMark/MHz = iterations * 10^6 / cycles. Both sides are divided by 16
+     * (10^6 = 62500 * 16) to stay within fmt_ratio's 32-bit range: a run valid
+     * under CoreMark's rules (10 s) is already 400 M cycles at 40 MHz. This
+     * holds for every run shorter than 2^32 cycles (107 s at 40 MHz), where
+     * get_time() itself wraps. */
+    fmt_ratio(score, res->iterations * 62500u, cycles / 16u, 3);
     printf("%u iterations in %u cycles: %s CoreMark/MHz\n", res->iterations, cycles, score);
     printf("CRC validation %s\n", ok ? "PASSED" : "FAILED");
     printf("BENCH coremark run iterations=%u cycles=%u coremark_per_mhz=%s crc=%s\n", res->iterations,
