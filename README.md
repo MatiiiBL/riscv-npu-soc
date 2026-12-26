@@ -243,8 +243,9 @@ history).
   to 16 bytes with no extra block RAM: 256 KiB is 128 DP16KD either way. That made
   MNIST on the NPU 1.9x faster.
 - **Operand reuse checked in hardware.** `A_KEEP` and `B_KEEP` are hints. The NPU tags
-  what each buffer holds (address, stride, rows, K) and reloads on any mismatch, so a
-  wrong hint costs time, never correctness.
+  what each buffer holds (address, stride, rows, K) and reloads on any mismatch, so asking
+  to keep an operand it does not hold costs only time. The tag cannot see memory writes:
+  neither software nor an operation's C may overwrite a kept operand in between.
 - **Clock over CPI.** Forwarding load data from block RAM put a RAM clock-to-out, bank
   steering, load alignment and an adder in one cycle. Routing loads through the register
   file instead costs 15% CPI on CoreMark and buys a 1.6x clock.
